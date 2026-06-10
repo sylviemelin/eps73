@@ -1,0 +1,3367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Formulaire validé</title>
+  <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #f4f6f9;
+      --surface: #ffffff;
+      --border:  #e2e6ed;
+      --accent:  #2563eb;
+      --aclt:    #dbeafe;
+      --text:    #1e293b;
+      --muted:   #64748b;
+      --good:    #16a34a;
+      --good-bg: #f0fdf4;
+      --bad:     #dc2626;
+      --bad-bg:  #fef2f2;
+      --warn:    #d97706;
+      --r:       10px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-size: 14px;
+    }
+
+    /* ── Topbar ── */
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+      gap: 12px;
+    }
+    #topbar-left h2 { font-size: 1rem; font-weight: 700; }
+    #topbar-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .config-hint { font-size: 0.72rem; color: var(--muted, #64748b); font-style: italic; margin-right: 6px; white-space: nowrap; }
+    @media (max-width: 600px) { .config-hint { display: none; } }
+    .btn-icon {
+      background: none; border: none; cursor: pointer;
+      font-size: 1.1rem; padding: 6px 8px; border-radius: 6px;
+      color: #4a5568; line-height: 1;
+    }
+    .btn-icon:hover { background: #edf2f7; }
+
+    /* ── Main form ── */
+    main {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .form-card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 20px 22px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .form-empty {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 28px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--r);
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .field .meta {
+      font-size: 0.7rem;
+      font-weight: 400;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field input[type="date"],
+    .field input[type="datetime-local"],
+    .field input[type="email"],
+    .field input[type="tel"],
+    .field input[type="url"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .field textarea { min-height: 70px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .field.has-error input,
+    .field.has-error select,
+    .field.has-error textarea {
+      border-color: var(--bad);
+      background: var(--bad-bg);
+    }
+    .field-hidden { display: none !important; }
+    .field .error {
+      display: none;
+      font-size: 0.75rem;
+      color: var(--bad);
+      margin-top: 4px;
+    }
+    .field.has-error .error { display: block; }
+    .field-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: -2px 0 6px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .form-text-block {
+      padding: 10px 12px;
+      margin: 6px 0 14px;
+      background: #f8fafc;
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .field-checkbox {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 0;
+    }
+    .field-checkbox input { width: 16px; height: 16px; }
+    .field-checkbox label { margin: 0; cursor: pointer; }
+
+    /* Groupes radio / cases à cocher (Choice/ChoiceList/Ref/RefList) */
+    .field-options-group {
+      display: flex; flex-direction: column;
+      gap: 4px;
+      padding: 4px 0;
+    }
+    .field-option {
+      display: flex; align-items: center;
+      gap: 8px; padding: 2px 0;
+    }
+    .field-option input[type="radio"],
+    .field-option input[type="checkbox"] {
+      width: 16px; height: 16px;
+      margin: 0;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .field-option label {
+      display: inline;
+      font-size: 0.88rem;
+      font-weight: 400;
+      margin: 0;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .field-options-empty {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-style: italic;
+      padding: 4px 0;
+    }
+
+    /* Auto-complétion (Choice/ChoiceList/Ref/RefList en mode "autocomplete") */
+    .field-ac { position: relative; }
+    .field-ac-input-wrap {
+      display: flex; flex-wrap: wrap; gap: 4px;
+      align-items: center;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      padding: 4px 6px;
+      min-height: 38px;
+    }
+    .field-ac-input-wrap:focus-within { border-color: var(--accent); }
+    .field-ac-chips { display: contents; }
+    .field-ac-chip {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: var(--aclt); color: var(--accent);
+      padding: 2px 4px 2px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      max-width: 100%;
+    }
+    .field-ac-chip span {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      max-width: 240px;
+    }
+    .field-ac-chip button {
+      background: none; border: none; cursor: pointer;
+      color: var(--accent); padding: 0 6px;
+      font-size: 1rem; line-height: 1;
+    }
+    .field .field-ac-text {
+      flex: 1; min-width: 140px;
+      border: none; outline: none;
+      padding: 4px 6px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      background: transparent;
+      color: var(--text);
+      width: auto;
+    }
+    .field-ac-list {
+      display: none;
+      position: absolute;
+      top: 100%; left: 0; right: 0;
+      z-index: 20;
+      margin-top: 2px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .field-ac-item {
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      line-height: 1.35;
+    }
+    .field-ac-item:hover,
+    .field-ac-item.active { background: var(--aclt); color: var(--accent); }
+    .field-ac-empty {
+      padding: 6px 10px;
+      color: var(--muted);
+      font-style: italic;
+      font-size: 0.85rem;
+    }
+
+    .multi-tags {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;
+    }
+    .multi-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--aclt); color: var(--accent);
+      padding: 2px 8px; border-radius: 999px; font-size: 0.75rem;
+    }
+    .multi-tag button {
+      background: none; border: none; cursor: pointer;
+      color: var(--accent); padding: 0; font-size: 0.9rem;
+      line-height: 1;
+    }
+
+    .actions {
+      display: flex; gap: 8px; justify-content: flex-end;
+      margin-top: 18px; padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .btn {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+    .btn.primary:hover { background: #1d4ed8; color: white; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Config panel ── */
+    #config-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 50;
+      align-items: stretch;
+      justify-content: flex-end;
+    }
+    #config-overlay.open { display: flex; }
+    #config-panel {
+      width: 100%;
+      max-width: 720px;
+      background: var(--surface);
+      box-shadow: -4px 0 16px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+    }
+    #config-panel header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    #config-panel header h3 { font-size: 1rem; }
+    #config-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 18px;
+    }
+    .col-config {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .col-config-head {
+      display: flex; align-items: center; gap: 6px;
+      margin-bottom: 8px;
+    }
+    .col-config-head strong { font-size: 0.88rem; flex: 1; }
+    .col-reorder {
+      display: inline-flex; gap: 2px;
+    }
+    .col-reorder button {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      width: 22px; height: 22px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.7rem;
+      line-height: 1;
+      padding: 0;
+    }
+    .col-reorder button:hover:not(:disabled) {
+      border-color: var(--accent); color: var(--accent);
+    }
+    .col-reorder button:disabled {
+      opacity: 0.35; cursor: not-allowed;
+    }
+    .col-config-head .type-badge {
+      font-size: 0.7rem;
+      background: var(--aclt);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: 'Consolas', monospace;
+    }
+    .col-config .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .col-config label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .col-config input, .col-config select, .col-config textarea {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 0.82rem;
+      font-family: inherit;
+    }
+    .col-config textarea { min-height: 50px; resize: vertical; line-height: 1.4; }
+    .col-config input:focus, .col-config select:focus, .col-config textarea:focus {
+      outline: none; border-color: var(--accent);
+    }
+    .col-config .full { grid-column: 1 / -1; }
+    .col-config .hint {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    /* ── Section "Validation côté Grist" ── */
+    .config-section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 18px 0 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .section-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+    .section-desc code {
+      background: var(--aclt);
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.78em;
+    }
+    .col-name-row { margin-bottom: 8px; }
+    .col-name-row label {
+      font-size: 0.72rem; color: var(--muted); margin-bottom: 2px;
+      font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;
+      display: block;
+    }
+    .col-name-row input {
+      width: 100%; padding: 6px 8px;
+      border: 1px solid var(--border); border-radius: 5px;
+      font-size: 0.82rem; font-family: inherit;
+    }
+    .section-actions {
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .btn.small { padding: 6px 10px; font-size: 0.78rem; }
+    .python-preview {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      white-space: pre;
+      overflow-x: auto;
+      margin-top: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    /* ── Bloc d'aide repliable ── */
+    .help-block {
+      margin: 8px 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #f8fafc;
+    }
+    .help-block summary {
+      cursor: pointer;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      list-style: none;
+      user-select: none;
+    }
+    .help-block summary::-webkit-details-marker { display: none; }
+    .help-block summary::before {
+      content: '▸ ';
+      display: inline-block;
+      transition: transform 0.15s;
+      margin-right: 4px;
+    }
+    .help-block[open] summary::before { transform: rotate(90deg); }
+    .help-block summary:hover { background: #f1f5f9; border-radius: 6px; }
+    .help-block .help-body {
+      padding: 4px 14px 12px;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: var(--text);
+      border-top: 1px solid var(--border);
+    }
+    .help-block ol { padding-left: 22px; margin-top: 8px; }
+    .help-block li { margin-bottom: 8px; }
+    .help-block li strong { font-weight: 700; }
+    .help-block code {
+      background: #e2e8f0;
+      color: #1e293b;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.95em;
+    }
+    .help-block .perm-badge {
+      display: inline-block;
+      width: 18px; height: 18px;
+      text-align: center; line-height: 18px;
+      border-radius: 4px;
+      font-family: 'Consolas', monospace;
+      font-weight: 700;
+      font-size: 0.72rem;
+      margin: 0 1px;
+      vertical-align: middle;
+    }
+    .help-block .perm-badge.green { background: #16a34a; color: white; }
+    .help-block .perm-badge.red   { background: #dc2626; color: white; }
+    .help-block .help-tip {
+      background: #fef3c7;
+      border-left: 3px solid var(--warn);
+      padding: 8px 10px;
+      margin-top: 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      color: #78350f;
+    }
+    .help-block .help-tip strong { color: #92400e; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text);
+      color: white;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s;
+      z-index: 100;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #toast.ok { background: var(--good); }
+    #toast.err { background: var(--bad); }
+
+    .req-mark { color: var(--bad); margin-left: 2px; }
+
+    /* ── Champ requis : étoile ── */
+    .required-mark { color: var(--bad); margin-left: 3px; font-weight: 700; }
+
+    /* ── Indicateur de statut à droite du label (✓ / ✗) ── */
+    .field-status { font-size: 0.95rem; font-weight: 700; margin-left: 6px; }
+    .field.has-success .field-status { color: var(--good); }
+    .field.has-error   .field-status { color: var(--bad); }
+    .field.has-success input,
+    .field.has-success select,
+    .field.has-success textarea {
+      border-color: var(--good);
+      background: var(--good-bg);
+    }
+
+    /* ── Compteur de caractères ── */
+    .char-counter {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-align: right;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .char-counter.warn   { color: var(--warn); }
+    .char-counter.exceed { color: var(--bad); font-weight: 700; }
+
+    /* ── Barre de progression ── */
+    .form-progress {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .form-progress-text {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .form-progress-text strong { color: var(--text); font-weight: 700; }
+    .form-progress-bar {
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .form-progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.25s ease;
+      border-radius: 3px;
+    }
+
+    /* ── Choice : radio buttons (≤ 5 choix) ── */
+    .choice-radio-group { display: flex; flex-direction: column; gap: 6px; }
+    .choice-radio {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+      background: var(--surface);
+      transition: all 0.12s;
+    }
+    .choice-radio:hover { border-color: var(--accent); }
+    .choice-radio input[type="radio"] {
+      width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent);
+    }
+    .choice-radio span { font-size: 0.88rem; color: var(--text); user-select: none; }
+    .choice-radio.selected { border-color: var(--accent); background: var(--aclt); }
+
+    /* ── ChoiceList : chips/pills ── */
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+    .chip {
+      display: inline-block;
+      padding: 6px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+      background: var(--surface);
+      color: var(--text);
+      transition: all 0.12s;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .chip.selected { background: var(--accent); border-color: var(--accent); color: white; }
+    .chip.selected:hover { background: #1d4ed8; color: white; }
+
+    /* ── Drag-and-drop dans le panneau de config ── */
+    .col-config { position: relative; }
+    .col-config.dragging { opacity: 0.4; }
+    .col-config.drag-over {
+      border-color: var(--accent);
+      border-style: dashed;
+      background: var(--aclt);
+    }
+    .drag-handle {
+      position: absolute;
+      top: 10px; left: -2px;
+      width: 18px;
+      cursor: grab;
+      color: var(--muted);
+      font-size: 1rem; line-height: 1;
+      user-select: none;
+      text-align: center;
+    }
+    .drag-handle:hover { color: var(--accent); }
+    .drag-handle:active { cursor: grabbing; }
+    .col-config-head, .col-config .row, .col-config .hint { padding-left: 18px; }
+
+    /* ── Toggles "inclure" et "requis" dans le panneau ── */
+    .col-include-row, .col-required-row {
+      display: flex; align-items: center; gap: 8px;
+      padding-left: 18px;
+    }
+    .col-include-row {
+      margin-top: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+      margin-bottom: 8px;
+    }
+    .col-required-row { margin: 6px 0 4px; }
+    .col-include-row label,
+    .col-required-row label {
+      font-size: 0.75rem !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+      margin-bottom: 0 !important;
+      cursor: pointer;
+    }
+    .col-include-row label { color: var(--muted); font-weight: 500 !important; }
+    .col-required-row label { color: var(--text);  font-weight: 600 !important; }
+    .col-include-row input[type="checkbox"],
+    .col-required-row input[type="checkbox"] {
+      width: 14px; height: 14px; margin: 0; cursor: pointer; accent-color: var(--accent);
+    }
+    .col-config.excluded { opacity: 0.55; background: #fafafa; }
+
+    /* ── Groupe de cases binaires en bas de la carte colonne ── */
+    .col-flags {
+      margin-top: 12px;
+      padding-top: 10px;
+      padding-left: 18px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .col-flag {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      cursor: pointer;
+      /* Override les rules génériques de .col-config label */
+      font-size: 0.78rem !important;
+      color: var(--text) !important;
+      font-weight: 500 !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+      margin: 0 !important;
+      line-height: 1.4;
+    }
+    .col-flag input[type="checkbox"] {
+      width: 14px; height: 14px;
+      margin: 0; margin-top: 2px;
+      cursor: pointer;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+    .col-flag span { user-select: none; }
+
+    /* ── Bandeau de préférences (haut du panneau ⚙) ── */
+    .feature-toggles {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 7px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .feature-toggles-title {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .feature-toggle {
+      display: flex; align-items: flex-start; gap: 8px;
+      margin: 4px 0;
+    }
+    .feature-toggle input[type="checkbox"] {
+      width: 14px; height: 14px; margin-top: 2px; cursor: pointer;
+      accent-color: var(--accent); flex-shrink: 0;
+    }
+    .feature-toggle label {
+      font-size: 0.8rem; cursor: pointer; user-select: none;
+      margin: 0; font-weight: 500; color: var(--text);
+      line-height: 1.4;
+    }
+    .feature-toggle label em {
+      color: var(--muted); font-style: normal; font-size: 0.72rem; display: block; margin-top: 1px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="topbar-left">
+    <h2>Formulaire validé</h2>
+    <div id="topbar-sub">Chargement…</div>
+  </div>
+  <div>
+    <button class="btn-icon" id="btn-refresh" title="Recharger le schéma">⟳</button>
+    <span class="config-hint">Cliquez sur ⚙ pour configurer</span>
+    <button class="btn-icon" id="btn-config" title="Cliquez ici pour configurer le widget">⚙</button>
+  </div>
+</div>
+
+<main>
+  <div id="form-host"></div>
+</main>
+
+<!-- Config side-panel -->
+<div id="config-overlay">
+  <div id="config-panel">
+    <header>
+      <h3>Règles de validation par colonne</h3>
+      <button class="btn-icon" id="btn-config-close" title="Fermer">✕</button>
+    </header>
+    <div id="config-body"></div>
+    <div class="actions" style="border-top: 1px solid var(--border); padding: 12px 18px;">
+      <button class="btn" id="btn-config-reset">Tout réinitialiser</button>
+      <button class="btn primary" id="btn-config-save">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+//
+// ─── Constantes ────────────────────────────────────────────────────────────
+//
+const FORMAT_PRESETS = {
+  none:  { regex: null, msg: '' },
+  email: { regex: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,                   msg: "Adresse e-mail invalide" },
+  phone: { regex: /^[\d\s+().\-]{6,}$/,                            msg: "Numéro de téléphone invalide" },
+  url:   { regex: /^https?:\/\/[^\s]+$/i,                          msg: "URL invalide (doit commencer par http:// ou https://)" },
+};
+
+// Colonnes Grist à ignorer côté formulaire
+function isHiddenCol(colId) {
+  return colId === 'manualSort' || colId.startsWith('gristHelper_') || colId.startsWith('#');
+}
+
+// État global
+const state = {
+  ready:     false,
+  tableId:   null,
+  columns:   [],          // [{ colId, label, type, isFormula, formula, widgetOptions, choices }]
+  validators: {},         // overrides : { [colId]: { format, regex, errorMsg, min, max, minLength, maxLength, unique, customLabel, description, widget, refFilter, required, showIf } }
+  uniqueGroups: [],       // contraintes d'unicité composite : [["Nom","Prenom"], ["Email","Tel"]]
+  textBlocks: [],         // blocs de texte libres dans le formulaire : [{ content, position }]
+  fieldOrder: [],         // ordre d'affichage des champs (liste de colId) ; vide = ordre naturel
+  // Affichage des sections « avancées » dans le panneau ⚙
+  showValidationFields:  false,  // règles de validation (format / regex / min / max / longueur / message)
+  showConditionalFields: false,  // logique conditionnelle (showIf)
+  validationColumnName: 'Validation',
+  // Mode public / standalone (formulaire ouvert hors de Grist)
+  server:    null,        // ex. "https://grist.exemple.fr"
+  docId:     null,        // identifiant interne du doc
+  docUrl:    null,        // URL complète saisie par l'éditeur (utilisée pour générer le lien public)
+  standaloneTitle:   'Formulaire',
+  standaloneSuccess: 'Merci, votre réponse a été enregistrée.',
+};
+
+// Détection du mode standalone : on ouvre le widget directement avec #cfg=...
+const HASH_PARAMS = new URLSearchParams(window.location.hash.slice(1));
+const STANDALONE  = HASH_PARAMS.has('cfg');
+
+//
+// ─── Utilitaires ───────────────────────────────────────────────────────────
+//
+function $(sel, root = document) { return root.querySelector(sel); }
+function el(tag, attrs = {}, children = []) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) {
+    if (c == null) continue;
+    e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+
+function showToast(msg, kind = '') {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show ' + kind;
+  clearTimeout(showToast._tid);
+  showToast._tid = setTimeout(() => { t.className = ''; }, 2400);
+}
+
+function baseTypeOf(gristType) {
+  // Ex. "DateTime:UTC" -> "DateTime", "Ref:Table1" -> "Ref"
+  if (!gristType) return 'Any';
+  return gristType.split(':')[0];
+}
+
+function parseWidgetOptions(raw) {
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch (e) { return {}; }
+}
+
+//
+// ─── Lecture du schéma ─────────────────────────────────────────────────────
+//
+async function loadSchema() {
+  const tableId = await grist.selectedTable.getTableId();
+  state.tableId = tableId;
+
+  // Récupère la table _grist_Tables pour trouver le rowId interne de tableId
+  const tables   = await grist.docApi.fetchTable('_grist_Tables');
+  const cols     = await grist.docApi.fetchTable('_grist_Tables_column');
+
+  let parentId = null;
+  for (let i = 0; i < tables.id.length; i++) {
+    if (tables.tableId[i] === tableId) { parentId = tables.id[i]; break; }
+  }
+  if (parentId == null) throw new Error("Table introuvable dans les métadonnées : " + tableId);
+
+  // Lookup : rowId d'une colonne (dans _grist_Tables_column) → index dans le tableau
+  const colIndexById = {};
+  for (let i = 0; i < cols.id.length; i++) {
+    colIndexById[cols.id[i]] = i;
+  }
+
+  const out = [];
+  for (let i = 0; i < cols.id.length; i++) {
+    if (cols.parentId[i] !== parentId) continue;
+    const colId = cols.colId[i];
+    if (isHiddenCol(colId)) continue;
+
+    const isFormula = !!cols.isFormula[i];
+    const formula   = cols.formula[i] || '';
+    // Une colonne calculée (formula non vide ET isFormula true) ne doit pas être éditable
+    if (isFormula && formula.trim() !== '') continue;
+
+    const widgetOptions = parseWidgetOptions(cols.widgetOptions[i]);
+    const choices = Array.isArray(widgetOptions.choices) ? widgetOptions.choices : null;
+    const type = cols.type[i] || 'Any';
+    const base = baseTypeOf(type);
+
+    let refOptions = null;
+    if (base === 'Ref' || base === 'RefList') {
+      const targetTableId = type.split(':')[1];
+      const visRowId = (cols.visibleCol && cols.visibleCol[i]) || 0;
+      let visibleColId = null;
+      if (visRowId && colIndexById[visRowId] !== undefined) {
+        visibleColId = cols.colId[colIndexById[visRowId]];
+      }
+      const filterExpr = state.validators[colId] && state.validators[colId].refFilter;
+      refOptions = await loadRefOptions(targetTableId, visibleColId, filterExpr);
+    }
+
+    out.push({
+      colId,
+      label: cols.label[i] || colId,
+      type,
+      isFormula,
+      widgetOptions,
+      choices,
+      refOptions,
+    });
+  }
+  state.columns = out;
+  applyFieldOrder();
+}
+
+async function loadRefOptions(targetTableId, visibleColId, filterExpr) {
+  if (!targetTableId) return [];
+  try {
+    const tbl = await grist.docApi.fetchTable(targetTableId);
+    const ids = tbl.id || [];
+    const displayArr = visibleColId && Array.isArray(tbl[visibleColId]) ? tbl[visibleColId] : null;
+    const predicates = parseRefFilter(filterExpr);
+    const out = [];
+    for (let i = 0; i < ids.length; i++) {
+      if (predicates.length && !predicates.every(p => evalRefPredicate(tbl, i, p))) continue;
+      let v = displayArr ? displayArr[i] : ids[i];
+      let display;
+      if (v == null) display = String(ids[i]);
+      else if (Array.isArray(v)) display = v.slice(v[0] === 'L' ? 1 : 0).join(', ');
+      else display = String(v);
+      out.push({ id: ids[i], display });
+    }
+    out.sort((a, b) =>
+      a.display.localeCompare(b.display, undefined, { numeric: true, sensitivity: 'base' }));
+    return out;
+  } catch (e) {
+    console.warn('[form-validator] loadRefOptions a échoué pour', targetTableId, e);
+    return [];
+  }
+}
+
+//
+// ─── Filtre des valeurs de référence (DSL "choice.col <op> <valeur>") ──────
+//
+// Fonctions reconnues dans les filtres et les conditions showIf.
+// Appliquées sur la valeur du champ avant l'opérateur de comparaison.
+const FILTER_FUNCS = {
+  len: (v) => {
+    if (v == null) return 0;
+    if (typeof v === 'string') return v.length;
+    if (Array.isArray(v)) return v[0] === 'L' ? v.length - 1 : v.length;
+    return String(v).length;
+  },
+  lower: (v) => v == null ? '' : String(v).toLowerCase(),
+  upper: (v) => v == null ? '' : String(v).toUpperCase(),
+  trim:  (v) => v == null ? '' : String(v).trim(),
+};
+
+function parseFilterClause(line, namespace) {
+  // Accepte deux formes :
+  //   <namespace>.colName <op> <valeur>
+  //   fn(<namespace>.colName) <op> <valeur>
+  const reFn   = new RegExp(`^(\\w+)\\(\\s*${namespace}\\.([A-Za-z_][A-Za-z0-9_]*)\\s*\\)\\s*(==|!=|<=|>=|<|>)\\s*(.+)$`);
+  const reBare = new RegExp(`^${namespace}\\.([A-Za-z_][A-Za-z0-9_]*)\\s*(==|!=|<=|>=|<|>)\\s*(.+)$`);
+  let fn = null, colName, op, rawValue;
+  let m = reFn.exec(line);
+  if (m) { [, fn, colName, op, rawValue] = m; }
+  else {
+    m = reBare.exec(line);
+    if (m) { [, colName, op, rawValue] = m; }
+  }
+  if (!m) return null;
+  if (fn) {
+    fn = fn.toLowerCase();
+    if (!FILTER_FUNCS[fn]) return { _error: `fonction inconnue : ${fn}` };
+  }
+  let value;
+  try { value = parseFilterLiteral(rawValue.trim()); }
+  catch (e) { return { _error: 'littéral invalide : ' + rawValue }; }
+  return { fn, colName, op, value };
+}
+
+function parseRefFilter(expr) {
+  if (!expr || typeof expr !== 'string') return [];
+  const out = [];
+  for (let line of expr.split(/\r?\n/)) {
+    line = line.trim();
+    if (!line || line.startsWith('#')) continue;
+    const p = parseFilterClause(line, 'choice');
+    if (!p) {
+      console.warn('[form-validator] refFilter: ligne ignorée (syntaxe invalide) :', line);
+      continue;
+    }
+    if (p._error) {
+      console.warn('[form-validator] refFilter:', p._error, '—', line);
+      continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+function parseFilterLiteral(s) {
+  if (s === 'null')  return null;
+  if (s === 'true')  return true;
+  if (s === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (s.length >= 2) {
+    const q = s.charAt(0);
+    if ((q === '"' || q === "'") && s.charAt(s.length - 1) === q) {
+      return s.slice(1, -1).replace(/\\(.)/g, (_, c) =>
+        c === 'n' ? '\n' : c === 't' ? '\t' : c === 'r' ? '\r' : c);
+    }
+  }
+  throw new Error("Littéral non reconnu : " + s);
+}
+
+function evalRefPredicate(tbl, i, pred) {
+  const arr = tbl[pred.colName];
+  if (!arr) return false;
+  let v = arr[i];
+  if (pred.fn) v = FILTER_FUNCS[pred.fn](v);
+  switch (pred.op) {
+    case '==': return refValueEq(v, pred.value);
+    case '!=': return !refValueEq(v, pred.value);
+    case '<':  return refValueCmp(v, pred.value) <  0;
+    case '<=': return refValueCmp(v, pred.value) <= 0;
+    case '>':  return refValueCmp(v, pred.value) >  0;
+    case '>=': return refValueCmp(v, pred.value) >= 0;
+  }
+  return false;
+}
+
+function refValueEq(a, b) {
+  if (a === b) return true;
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+  if (Array.isArray(a)) {
+    const items = a[0] === 'L' ? a.slice(1) : a;
+    return items.some(v => refValueEq(v, b));
+  }
+  if (typeof a === 'number' || typeof b === 'number') {
+    const na = Number(a), nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb)) return na === nb;
+  }
+  return String(a) === String(b);
+}
+
+function refValueCmp(a, b) {
+  const na = Number(a), nb = Number(b);
+  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  return String(a).localeCompare(String(b));
+}
+
+//
+// ─── Logique conditionnelle (afficher si …) ────────────────────────────────
+//
+function parseShowIfFilter(expr) {
+  if (!expr || typeof expr !== 'string') return [];
+  const out = [];
+  for (let line of expr.split(/\r?\n/)) {
+    line = line.trim();
+    if (!line || line.startsWith('#')) continue;
+    const p = parseFilterClause(line, 'form');
+    if (!p) {
+      console.warn('[form-validator] showIf: ligne ignorée (syntaxe invalide) :', line);
+      continue;
+    }
+    if (p._error) {
+      console.warn('[form-validator] showIf:', p._error, '—', line);
+      continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+function evalFormPredicate(formValues, pred) {
+  let v = formValues[pred.colName];
+  if (pred.fn) v = FILTER_FUNCS[pred.fn](v);
+  switch (pred.op) {
+    case '==': return refValueEq(v, pred.value);
+    case '!=': return !refValueEq(v, pred.value);
+    case '<':  return refValueCmp(v, pred.value) <  0;
+    case '<=': return refValueCmp(v, pred.value) <= 0;
+    case '>':  return refValueCmp(v, pred.value) >  0;
+    case '>=': return refValueCmp(v, pred.value) >= 0;
+  }
+  return false;
+}
+
+function getFormValuesForConditions() {
+  const values = {};
+  for (const col of state.columns) {
+    const fieldEl = document.querySelector(`.field[data-col="${CSS.escape(col.colId)}"]`);
+    if (!fieldEl) continue;
+    // Les champs masqués ne contribuent pas (équivalent "aucune réponse")
+    if (fieldEl.classList.contains('field-hidden')) continue;
+    values[col.colId] = readField(col, fieldEl);
+  }
+  return values;
+}
+
+function applyConditions() {
+  // Itère jusqu'à stabilité pour gérer les dépendances en cascade.
+  for (let pass = 0; pass < 10; pass++) {
+    let changed = false;
+    const values = getFormValuesForConditions();
+    for (const col of state.columns) {
+      const ovr = state.validators[col.colId] || {};
+      const expr = ovr.showIf && String(ovr.showIf).trim();
+      if (!expr) continue;
+      const fieldEl = document.querySelector(`.field[data-col="${CSS.escape(col.colId)}"]`);
+      if (!fieldEl) continue;
+      const preds = parseShowIfFilter(expr);
+      const visible = preds.length > 0 && preds.every(p => evalFormPredicate(values, p));
+      const isHidden = fieldEl.classList.contains('field-hidden');
+      if (visible && isHidden) {
+        fieldEl.classList.remove('field-hidden');
+        changed = true;
+      } else if (!visible && !isHidden) {
+        fieldEl.classList.add('field-hidden');
+        // Efface aussi l'erreur visible éventuelle sur le champ caché
+        fieldEl.classList.remove('has-error');
+        const errEl = fieldEl.querySelector('.error');
+        if (errEl) errEl.textContent = '';
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+}
+
+//
+// ─── Ordre d'affichage des champs ──────────────────────────────────────────
+//
+function applyFieldOrder() {
+  const order = Array.isArray(state.fieldOrder) ? state.fieldOrder : [];
+  if (order.length === 0) return;
+  const byId = Object.fromEntries(state.columns.map(c => [c.colId, c]));
+  const seen = new Set();
+  const out = [];
+  for (const colId of order) {
+    if (byId[colId] && !seen.has(colId)) {
+      out.push(byId[colId]);
+      seen.add(colId);
+    }
+  }
+  for (const c of state.columns) {
+    if (!seen.has(c.colId)) out.push(c);
+  }
+  state.columns = out;
+}
+
+function moveField(colId, direction) {
+  const i = state.columns.findIndex(c => c.colId === colId);
+  if (i < 0) return false;
+  const j = i + direction;
+  if (j < 0 || j >= state.columns.length) return false;
+  const cols = state.columns.slice();
+  [cols[i], cols[j]] = [cols[j], cols[i]];
+  state.columns    = cols;
+  state.fieldOrder = cols.map(c => c.colId);
+  return true;
+}
+
+//
+// ─── Helpers UX (placeholders, chips, temps réel, progrès) ─────────────────
+//
+function isEmptyValue(v) {
+  if (v === null || v === undefined) return true;
+  if (v === false) return true;                                    // Bool décoché = non rempli
+  if (typeof v === 'string' && v.trim() === '') return true;
+  if (Array.isArray(v) && v.length === 0) return true;
+  return false;
+}
+
+// Détecte si au moins une colonne a une config de validation (format / regex / min / max / longueur / message)
+function hasAnyValidationConfig() {
+  for (const ovr of Object.values(state.validators || {})) {
+    if (!ovr) continue;
+    if (ovr.format && ovr.format !== 'none') return true;
+    if (ovr.regex && String(ovr.regex).trim()) return true;
+    if (ovr.errorMsg && String(ovr.errorMsg).trim()) return true;
+    if (ovr.min  !== undefined && ovr.min  !== '') return true;
+    if (ovr.max  !== undefined && ovr.max  !== '') return true;
+    if (ovr.minLength) return true;
+    if (ovr.maxLength) return true;
+  }
+  return false;
+}
+
+// Détecte si au moins une colonne a une logique conditionnelle (showIf)
+function hasAnyConditionalConfig() {
+  for (const ovr of Object.values(state.validators || {})) {
+    if (ovr && ovr.showIf && String(ovr.showIf).trim()) return true;
+  }
+  return false;
+}
+
+function smartPlaceholder(col, ovr) {
+  if (ovr && ovr.format === 'email') return 'nom.prenom@exemple.fr';
+  if (ovr && ovr.format === 'phone') return '06 12 34 56 78';
+  if (ovr && ovr.format === 'url')   return 'https://www.exemple.fr';
+  return null;
+}
+
+function buildChipGroup(col, fid, options) {
+  const group = el('div', { class: 'chip-group', id: fid, 'data-multi': '1' });
+  if (!options || options.length === 0) {
+    group.appendChild(el('div', { class: 'field-options-empty' },
+      'Aucune valeur disponible.'));
+    return group;
+  }
+  options.forEach((opt) => {
+    const chip = el('span', {
+      class: 'chip',
+      'data-val': opt.value,
+      role: 'button',
+      tabindex: '0',
+      'aria-pressed': 'false',
+    }, opt.label);
+    const toggle = () => {
+      chip.classList.toggle('selected');
+      chip.setAttribute('aria-pressed', chip.classList.contains('selected') ? 'true' : 'false');
+      group.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    chip.addEventListener('click', toggle);
+    chip.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
+    });
+    group.appendChild(chip);
+  });
+  return group;
+}
+
+function attachRealtimeValidation(wrap, col) {
+  const inputs = wrap.querySelectorAll('input, select, textarea, .chip-group');
+  inputs.forEach(inp => {
+    inp.addEventListener('blur', () => {
+      wrap.dataset.touched = '1';
+      revalidateField(col, wrap);
+    });
+    inp.addEventListener('change', () => {
+      wrap.dataset.touched = '1';
+      revalidateField(col, wrap);
+    });
+    inp.addEventListener('input', () => {
+      if (wrap.dataset.touched === '1') revalidateField(col, wrap);
+    });
+  });
+}
+
+function revalidateField(col, wrap) {
+  const raw = readField(col, wrap);
+  const { error } = validateField(col, raw);
+  const status = wrap.querySelector('.field-status');
+  const errEl  = wrap.querySelector('.error');
+  if (error) {
+    wrap.classList.add('has-error');
+    wrap.classList.remove('has-success');
+    if (errEl) errEl.textContent = error;
+    if (status) status.textContent = '✗';
+  } else {
+    wrap.classList.remove('has-error');
+    if (errEl) errEl.textContent = '';
+    if (!isEmptyValue(raw)) {
+      wrap.classList.add('has-success');
+      if (status) status.textContent = '✓';
+    } else {
+      wrap.classList.remove('has-success');
+      if (status) status.textContent = '';
+    }
+  }
+}
+
+function updateProgress() {
+  const progressEl = document.getElementById('form-progress');
+  if (!progressEl) return;
+  const fields = Array.from(document.querySelectorAll('.field[data-col]'))
+    .filter(f => f.offsetParent !== null);   // exclut les champs masqués par showIf
+  let filled = 0;
+  for (const wrap of fields) {
+    const colId = wrap.dataset.col;
+    const col = state.columns.find(c => c.colId === colId);
+    if (!col) continue;
+    try {
+      const raw = readField(col, wrap);
+      if (!isEmptyValue(raw)) filled++;
+    } catch (e) { /* champ pas encore prêt */ }
+  }
+  const total = fields.length;
+  const pct = total ? Math.round(filled / total * 100) : 0;
+  const lbl = document.getElementById('form-progress-label');
+  const pctEl = document.getElementById('form-progress-percent');
+  const fill = document.getElementById('form-progress-fill');
+  if (lbl)   lbl.innerHTML = `<strong>${filled}</strong> / ${total} champ${total > 1 ? 's' : ''} renseigné${filled > 1 ? 's' : ''}`;
+  if (pctEl) pctEl.textContent = pct + '%';
+  if (fill)  fill.style.width = pct + '%';
+}
+
+//
+// ─── Validation ────────────────────────────────────────────────────────────
+//
+// Retourne { value, error } : value = valeur convertie pour Grist, error = message ou null
+function validateField(col, rawValue) {
+  const ovr  = state.validators[col.colId] || {};
+  const base = baseTypeOf(col.type);
+
+  // Vide ?
+  const isEmpty = rawValue === null || rawValue === undefined ||
+    (typeof rawValue === 'string' && rawValue.trim() === '') ||
+    (Array.isArray(rawValue) && rawValue.length === 0);
+
+  // Cas vide : pas d'envoi (Grist gardera vide). On laisse passer sauf si une regex/longueur exige du contenu.
+  if (isEmpty) {
+    if (ovr.required) {
+      return { value: null, error: ovr.errorMsg || "Ce champ est obligatoire" };
+    }
+    // Si une longueur min > 0 ou une regex est définie comme override, on considère que le vide est invalide.
+    if (ovr.minLength && Number(ovr.minLength) > 0) {
+      return { value: null, error: `Longueur minimale : ${ovr.minLength}` };
+    }
+    if (ovr.regex && ovr.regex.trim() !== '') {
+      return { value: null, error: ovr.errorMsg || "Champ ne respectant pas le format requis" };
+    }
+    if (ovr.format && ovr.format !== 'none') {
+      return { value: null, error: ovr.errorMsg || (FORMAT_PRESETS[ovr.format]?.msg || "Format invalide") };
+    }
+    return { value: null, error: null };
+  }
+
+  // ── Validation par type Grist ────────────────────────────────────────────
+  let parsed = rawValue;
+
+  switch (base) {
+    case 'Numeric': {
+      const n = Number(String(rawValue).replace(',', '.'));
+      if (!Number.isFinite(n)) return { value: null, error: ovr.errorMsg || "Doit être un nombre" };
+      if (ovr.min !== undefined && ovr.min !== '' && n < Number(ovr.min))
+        return { value: null, error: ovr.errorMsg || `Doit être ≥ ${ovr.min}` };
+      if (ovr.max !== undefined && ovr.max !== '' && n > Number(ovr.max))
+        return { value: null, error: ovr.errorMsg || `Doit être ≤ ${ovr.max}` };
+      parsed = n;
+      break;
+    }
+    case 'Int': {
+      const n = Number(String(rawValue).replace(',', '.'));
+      if (!Number.isFinite(n) || !Number.isInteger(n))
+        return { value: null, error: ovr.errorMsg || "Doit être un entier" };
+      if (ovr.min !== undefined && ovr.min !== '' && n < Number(ovr.min))
+        return { value: null, error: ovr.errorMsg || `Doit être ≥ ${ovr.min}` };
+      if (ovr.max !== undefined && ovr.max !== '' && n > Number(ovr.max))
+        return { value: null, error: ovr.errorMsg || `Doit être ≤ ${ovr.max}` };
+      parsed = n;
+      break;
+    }
+    case 'Bool': {
+      if (ovr.required && !rawValue) {
+        return { value: null, error: ovr.errorMsg || "Vous devez cocher cette case" };
+      }
+      parsed = !!rawValue;
+      break;
+    }
+    case 'Date': {
+      // rawValue est une chaîne YYYY-MM-DD ; Grist stocke un timestamp (s) UTC midi pour Date
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(rawValue));
+      if (!m) return { value: null, error: "Date invalide (format YYYY-MM-DD attendu)" };
+      const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+      if (isNaN(d.getTime())) return { value: null, error: "Date invalide" };
+      parsed = Math.floor(d.getTime() / 1000);
+      break;
+    }
+    case 'DateTime': {
+      // <input type="datetime-local"> renvoie YYYY-MM-DDTHH:MM
+      const d = new Date(rawValue);
+      if (isNaN(d.getTime())) return { value: null, error: "Date/heure invalide" };
+      parsed = Math.floor(d.getTime() / 1000);
+      break;
+    }
+    case 'Choice': {
+      const choices = col.choices || [];
+      if (choices.length && !choices.includes(rawValue))
+        return { value: null, error: "Valeur hors des choix autorisés" };
+      parsed = String(rawValue);
+      break;
+    }
+    case 'ChoiceList': {
+      // rawValue est un tableau ; Grist attend ["L", "v1", "v2", …]
+      const arr = Array.isArray(rawValue) ? rawValue : [];
+      const choices = col.choices || [];
+      if (choices.length) {
+        for (const v of arr) {
+          if (!choices.includes(v))
+            return { value: null, error: `Valeur "${v}" hors des choix autorisés` };
+        }
+      }
+      parsed = ['L', ...arr];
+      break;
+    }
+    case 'Ref': {
+      const n = parseInt(rawValue, 10);
+      if (!Number.isFinite(n) || n <= 0)
+        return { value: null, error: "Référence invalide" };
+      const options = Array.isArray(col.refOptions) ? col.refOptions : null;
+      if (options && options.length && !options.some(o => Number(o.id) === n))
+        return { value: null, error: "Référence hors de la liste autorisée" };
+      parsed = n;
+      break;
+    }
+    case 'RefList': {
+      const arr = Array.isArray(rawValue) ? rawValue : [];
+      const options = Array.isArray(col.refOptions) ? col.refOptions : null;
+      const ids = [];
+      for (const v of arr) {
+        const n = parseInt(v, 10);
+        if (!Number.isFinite(n) || n <= 0)
+          return { value: null, error: `Référence invalide : ${v}` };
+        if (options && options.length && !options.some(o => Number(o.id) === n))
+          return { value: null, error: `Référence "${v}" hors de la liste autorisée` };
+        ids.push(n);
+      }
+      parsed = ['L', ...ids];
+      break;
+    }
+    case 'Text':
+    case 'Any':
+    default: {
+      parsed = String(rawValue);
+      break;
+    }
+  }
+
+  // ── Validation longueur (texte) ──────────────────────────────────────────
+  if (typeof parsed === 'string') {
+    if (ovr.minLength && parsed.length < Number(ovr.minLength))
+      return { value: null, error: `Longueur minimale : ${ovr.minLength}` };
+    if (ovr.maxLength && parsed.length > Number(ovr.maxLength))
+      return { value: null, error: `Longueur maximale : ${ovr.maxLength}` };
+  }
+
+  // ── Validation format prédéfini (email/tél/URL) ──────────────────────────
+  if (typeof parsed === 'string' && ovr.format && ovr.format !== 'none') {
+    const preset = FORMAT_PRESETS[ovr.format];
+    if (preset && preset.regex && !preset.regex.test(parsed))
+      return { value: null, error: ovr.errorMsg || preset.msg };
+  }
+
+  // ── Validation regex personnalisée (prioritaire si présente) ─────────────
+  if (typeof parsed === 'string' && ovr.regex && ovr.regex.trim() !== '') {
+    let re;
+    try { re = new RegExp(ovr.regex); }
+    catch (e) { return { value: null, error: "Regex invalide dans la configuration" }; }
+    if (!re.test(parsed))
+      return { value: null, error: ovr.errorMsg || "Ne respecte pas le format requis" };
+  }
+
+  return { value: parsed, error: null };
+}
+
+//
+// ─── Rendu du formulaire ───────────────────────────────────────────────────
+//
+function renderForm() {
+  const host = $('#form-host');
+  host.innerHTML = '';
+
+  if (!state.tableId) {
+    host.appendChild(el('div', { class: 'form-empty' }, [
+      "Aucune table associée à ce widget. Dans Grist, ouvrez la configuration du widget et choisissez la table dans laquelle insérer les lignes."
+    ]));
+    return;
+  }
+  if (state.columns.length === 0) {
+    host.appendChild(el('div', { class: 'form-empty' }, [
+      "Aucune colonne éditable trouvée dans la table « " + state.tableId + " »."
+    ]));
+    return;
+  }
+
+  const card = el('div', { class: 'form-card' });
+  const form = el('form', { id: 'form', autocomplete: 'off' });
+
+  // Barre de progression (champs renseignés / total visibles)
+  const progress = el('div', { class: 'form-progress', id: 'form-progress' }, [
+    el('div', { class: 'form-progress-text' }, [
+      el('span', { id: 'form-progress-label' }, '0 / 0 champs renseignés'),
+      el('span', { id: 'form-progress-percent' }, '0%'),
+    ]),
+    el('div', { class: 'form-progress-bar' }, [
+      el('div', { class: 'form-progress-bar-fill', id: 'form-progress-fill' }),
+    ]),
+  ]);
+  form.appendChild(progress);
+
+  const blocks = Array.isArray(state.textBlocks) ? state.textBlocks : [];
+  const blocksAt = (pos) => blocks.filter(b => b && b.position === pos);
+
+  // Ne génère que les colonnes incluses dans le formulaire (included !== false)
+  const formCols = state.columns.filter(c => {
+    const ovr = state.validators[c.colId] || {};
+    return ovr.included !== false;
+  });
+
+  for (const b of blocksAt('__top__')) form.appendChild(buildTextBlock(b));
+
+  for (const col of formCols) {
+    for (const b of blocksAt(col.colId)) form.appendChild(buildTextBlock(b));
+    form.appendChild(buildField(col));
+  }
+
+  for (const b of blocksAt('__bottom__')) form.appendChild(buildTextBlock(b));
+
+  const actions = el('div', { class: 'actions' }, [
+    el('button', { type: 'reset', class: 'btn' }, 'Réinitialiser'),
+    el('button', { type: 'submit', class: 'btn primary' }, 'Enregistrer la ligne'),
+  ]);
+  form.appendChild(actions);
+
+  form.addEventListener('submit', onSubmit);
+  form.addEventListener('reset', () => setTimeout(() => {
+    clearErrors();
+    // Le reset HTML natif ne touche pas aux états internes des widgets d'auto-complétion
+    document.querySelectorAll('.field-ac').forEach(ac => {
+      if (typeof ac._reset === 'function') ac._reset();
+    });
+    // Désélectionne les chips et nettoie les états temps réel
+    document.querySelectorAll('.chip.selected').forEach(c => {
+      c.classList.remove('selected');
+      c.setAttribute('aria-pressed', 'false');
+    });
+    document.querySelectorAll('.field').forEach(f => {
+      f.classList.remove('has-success', 'has-error');
+      delete f.dataset.touched;
+      const st = f.querySelector('.field-status');
+      if (st) st.textContent = '';
+      const cnt = f.querySelector('.char-counter');
+      if (cnt) { cnt.textContent = cnt.dataset.empty || ''; cnt.classList.remove('warn', 'exceed'); }
+    });
+    applyConditions();
+    updateProgress();
+  }, 0));
+
+  // Logique conditionnelle + progression : on ré-évalue à chaque saisie/changement
+  const onMutate = () => { applyConditions(); updateProgress(); };
+  form.addEventListener('input',  onMutate);
+  form.addEventListener('change', onMutate);
+
+  card.appendChild(form);
+  host.appendChild(card);
+
+  // Passe initiale (toutes les valeurs vides → on cache les champs conditionnels)
+  applyConditions();
+  updateProgress();
+
+  // Auto-focus du premier champ texte en mode standalone
+  if (STANDALONE) {
+    const firstInput = form.querySelector(
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea'
+    );
+    if (firstInput) firstInput.focus();
+  }
+}
+
+function buildField(col) {
+  const base = baseTypeOf(col.type);
+  const ovr  = state.validators[col.colId] || {};
+  const fid  = 'f-' + col.colId;
+  const wrap = el('div', { class: 'field', 'data-col': col.colId, 'data-type': base });
+
+  // Label affiché (custom > label Grist) + astérisque si obligatoire + badge de type + statut ✓/✗
+  const labelText = (ovr.customLabel && String(ovr.customLabel).trim()) || col.label;
+  const fmtSuffix = ovr.format && ovr.format !== 'none' ? ` · ${ovr.format}` : '';
+  const meta = el('span', { class: 'meta' }, [`(${col.type}${fmtSuffix})`]);
+  const desc = ovr.description && String(ovr.description).trim();
+  const reqMark = ovr.required ? el('span', { class: 'req-mark', title: 'Champ obligatoire' }, '*') : null;
+  const status  = el('span', { class: 'field-status', 'aria-live': 'polite' }, '');
+  const labelChildren = reqMark ? [labelText, reqMark, meta, status] : [labelText, meta, status];
+
+  let input;
+  if (base === 'Bool') {
+    input = el('input', { type: 'checkbox', id: fid });
+    const label = el('label', { for: fid }, labelChildren);
+    const row = el('div', { class: 'field-checkbox' }, [input, label]);
+    wrap.appendChild(row);
+    if (desc) wrap.appendChild(el('div', { class: 'field-desc' }, desc));
+    wrap.appendChild(el('div', { class: 'error' }));
+    attachRealtimeValidation(wrap, col);
+    return wrap;
+  }
+
+  // Label commun
+  wrap.appendChild(el('label', { for: fid }, labelChildren));
+  if (desc) wrap.appendChild(el('div', { class: 'field-desc' }, desc));
+
+  // 'auto' = nouveau défaut intelligent (radio si peu d'options, chips pour multi)
+  const widgetPref = ovr.widget || 'auto';
+  const isOptionField   = ['Choice', 'ChoiceList', 'Ref', 'RefList'].includes(base);
+  const isMultiField    = base === 'ChoiceList' || base === 'RefList';
+  const optsForCol      = isOptionField ? getFieldOptions(col) : [];
+  const useAutocomplete = isOptionField && widgetPref === 'autocomplete';
+  const useExplicitRadio    = isOptionField && !isMultiField && widgetPref === 'radio';
+  const useExplicitCheckbox = isOptionField &&  isMultiField && widgetPref === 'checkbox';
+  const useExplicitSelect   = isOptionField &&  widgetPref === 'select';
+  // Auto-radio pour Choice/Ref avec ≤ 5 options, sinon select
+  const useAutoRadio = isOptionField && !isMultiField && widgetPref === 'auto'
+                       && optsForCol.length > 0 && optsForCol.length <= 5;
+  // Auto-chips pour ChoiceList/RefList par défaut
+  const useAutoChips = isOptionField && isMultiField && widgetPref === 'auto';
+
+  if (useAutocomplete) {
+    input = buildAutocomplete(col, fid, isMultiField, optsForCol);
+  }
+  else if (useExplicitRadio || useAutoRadio) {
+    input = buildOptionGroup(col, fid, 'radio',    optsForCol);
+  }
+  else if (useExplicitCheckbox) {
+    input = buildOptionGroup(col, fid, 'checkbox', optsForCol);
+  }
+  else if (useAutoChips) {
+    input = buildChipGroup(col, fid, optsForCol);
+  }
+  else if (isOptionField && !isMultiField && (useExplicitSelect || optsForCol.length > 5)) {
+    // Select pour Choice/Ref (explicite, ou auto avec > 5 options)
+    input = el('select', { id: fid, name: col.colId });
+    input.appendChild(el('option', { value: '' },
+      optsForCol.length ? '— sélectionner —' : '— aucune valeur disponible —'));
+    for (const opt of optsForCol) {
+      input.appendChild(el('option', { value: opt.value }, opt.label));
+    }
+  }
+  else if (isOptionField && isMultiField && useExplicitSelect) {
+    // Select multiple pour ChoiceList/RefList (uniquement si explicitement demandé)
+    input = el('select', {
+      id: fid, name: col.colId, multiple: 'multiple',
+      size: Math.min(Math.max(optsForCol.length, 2), 6),
+    });
+    if (optsForCol.length === 0) {
+      input.appendChild(el('option', { value: '', disabled: 'disabled' },
+        '— aucune valeur disponible —'));
+    }
+    for (const opt of optsForCol) {
+      input.appendChild(el('option', { value: opt.value }, opt.label));
+    }
+  }
+  else if (base === 'Date') {
+    input = el('input', { type: 'date', id: fid, name: col.colId });
+  }
+  else if (base === 'DateTime') {
+    input = el('input', { type: 'datetime-local', id: fid, name: col.colId });
+  }
+  else if (base === 'Numeric' || base === 'Int') {
+    input = el('input', {
+      type: 'number', id: fid, name: col.colId,
+      step: base === 'Int' ? '1' : 'any',
+      min: ovr.min ?? null,
+      max: ovr.max ?? null,
+    });
+  }
+  else if (ovr.format === 'email') {
+    input = el('input', { type: 'email', id: fid, name: col.colId });
+  }
+  else if (ovr.format === 'phone') {
+    input = el('input', { type: 'tel', id: fid, name: col.colId });
+  }
+  else if (ovr.format === 'url') {
+    input = el('input', { type: 'url', id: fid, name: col.colId });
+  }
+  else {
+    // Text / Any : si maxLength > 80 on passe en textarea, sinon input simple
+    if (ovr.maxLength && Number(ovr.maxLength) > 80) {
+      input = el('textarea', { id: fid, name: col.colId, maxlength: ovr.maxLength });
+    } else {
+      input = el('input', {
+        type: 'text', id: fid, name: col.colId,
+        maxlength: ovr.maxLength ?? null,
+      });
+    }
+  }
+
+  // Placeholder intelligent (email / téléphone / URL) si non déjà défini
+  const ph = smartPlaceholder(col, ovr);
+  if (ph && input.tagName === 'INPUT'
+        && ['text', 'email', 'tel', 'url'].includes(input.type)
+        && !input.getAttribute('placeholder')) {
+    input.setAttribute('placeholder', ph);
+  }
+
+  wrap.appendChild(input);
+
+  // Compteur de caractères pour les inputs avec maxLength
+  if ((input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') && input.getAttribute('maxlength')) {
+    const max = Number(input.getAttribute('maxlength'));
+    const counter = el('div', { class: 'char-counter' }, `0 / ${max}`);
+    counter.dataset.empty = `0 / ${max}`;
+    const refresh = () => {
+      const len = (input.value || '').length;
+      counter.textContent = `${len} / ${max}`;
+      counter.classList.toggle('warn',   len >= Math.floor(max * 0.85) && len < max);
+      counter.classList.toggle('exceed', len >= max);
+    };
+    input.addEventListener('input', refresh);
+    wrap.appendChild(counter);
+  }
+
+  wrap.appendChild(el('div', { class: 'error' }));
+  attachRealtimeValidation(wrap, col);
+  return wrap;
+}
+
+function buildTextBlock(block) {
+  return el('div', { class: 'form-text-block' }, String(block.content || ''));
+}
+
+function getFieldOptions(col) {
+  if (Array.isArray(col.refOptions)) {
+    return col.refOptions.map(o => ({
+      value: String(o.id),
+      label: o.display || String(o.id),
+    }));
+  }
+  if (Array.isArray(col.choices)) {
+    return col.choices.map(c => ({ value: c, label: c }));
+  }
+  return [];
+}
+
+function buildOptionGroup(col, fid, inputType, options) {
+  const group = el('div', { class: 'field-options-group' });
+  if (options.length === 0) {
+    group.appendChild(el('div', { class: 'field-options-empty' },
+      'Aucune valeur disponible.'));
+    return group;
+  }
+  options.forEach((opt, i) => {
+    const optId = fid + '-opt-' + i;
+    const inp = el('input', {
+      type: inputType,
+      id: optId,
+      name: inputType === 'radio' ? col.colId : col.colId + '__' + i,
+      value: opt.value,
+    });
+    const lbl = el('label', { for: optId }, opt.label);
+    group.appendChild(el('div', { class: 'field-option' }, [inp, lbl]));
+  });
+  return group;
+}
+
+function buildAutocomplete(col, fid, isMulti, options) {
+  const wrap = el('div', {
+    class: 'field-ac' + (isMulti ? ' field-ac-multi' : ''),
+  });
+  const inputWrap = el('div', { class: 'field-ac-input-wrap' });
+  const chipsBox  = isMulti ? el('div', { class: 'field-ac-chips' }) : null;
+  if (chipsBox) inputWrap.appendChild(chipsBox);
+
+  const txt = el('input', {
+    type: 'text',
+    id: fid,
+    class: 'field-ac-text',
+    autocomplete: 'off',
+    placeholder: options.length === 0
+      ? 'Aucune valeur disponible'
+      : (isMulti ? 'Tapez pour rechercher…' : 'Tapez ou cliquez pour rechercher…'),
+  });
+  inputWrap.appendChild(txt);
+  wrap.appendChild(inputWrap);
+
+  // En mode simple, on stocke l'ID sélectionné dans un input hidden
+  const hidden = isMulti ? null : el('input', { type: 'hidden', class: 'field-ac-id' });
+  if (hidden) wrap.appendChild(hidden);
+
+  const list = el('div', { class: 'field-ac-list' });
+  wrap.appendChild(list);
+
+  const selectedIds = [];  // pour le mode multi (ordre préservé)
+  let activeIdx = -1;
+
+  function renderChips() {
+    if (!chipsBox) return;
+    chipsBox.innerHTML = '';
+    for (const id of selectedIds) {
+      const opt = options.find(o => o.value === id);
+      const lbl = opt ? opt.label : id;
+      const chip = el('span', { class: 'field-ac-chip', 'data-id': id });
+      chip.appendChild(el('span', {}, lbl));
+      const rm = el('button', { type: 'button', title: 'Retirer' }, '×');
+      rm.addEventListener('click', () => {
+        const i = selectedIds.indexOf(id);
+        if (i >= 0) selectedIds.splice(i, 1);
+        renderChips();
+        updateList();
+        txt.focus();
+        wrap.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      chip.appendChild(rm);
+      chipsBox.appendChild(chip);
+    }
+  }
+
+  function selectSingle(opt) {
+    txt.value = opt.label;
+    if (hidden) hidden.value = opt.value;
+    list.style.display = 'none';
+    activeIdx = -1;
+    (hidden || wrap).dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function addMulti(opt) {
+    if (selectedIds.includes(opt.value)) return;
+    selectedIds.push(opt.value);
+    txt.value = '';
+    renderChips();
+    updateList();
+    wrap.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function updateList() {
+    const q = txt.value.toLowerCase().trim();
+    const filtered = options.filter(o => {
+      if (isMulti && selectedIds.includes(o.value)) return false;
+      if (!q) return true;
+      return o.label.toLowerCase().includes(q);
+    });
+    list.innerHTML = '';
+    if (options.length === 0) {
+      list.style.display = 'none';
+      return;
+    }
+    if (filtered.length === 0) {
+      list.style.display = 'block';
+      list.appendChild(el('div', { class: 'field-ac-empty' }, 'Aucun résultat'));
+      activeIdx = -1;
+      return;
+    }
+    filtered.slice(0, 100).forEach((opt) => {
+      const item = el('div', { class: 'field-ac-item', 'data-id': opt.value }, opt.label);
+      // mousedown pour devancer le blur du champ texte
+      item.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        if (isMulti) addMulti(opt);
+        else selectSingle(opt);
+      });
+      list.appendChild(item);
+    });
+    list.style.display = 'block';
+    activeIdx = -1;
+  }
+
+  function setActive(idx) {
+    const items = list.querySelectorAll('.field-ac-item');
+    items.forEach(it => it.classList.remove('active'));
+    if (idx >= 0 && idx < items.length) {
+      items[idx].classList.add('active');
+      items[idx].scrollIntoView({ block: 'nearest' });
+    }
+    activeIdx = idx;
+  }
+
+  txt.addEventListener('input', updateList);
+  txt.addEventListener('focus', updateList);
+  txt.addEventListener('keydown', (ev) => {
+    const items = list.querySelectorAll('.field-ac-item');
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      if (list.style.display === 'none') updateList();
+      setActive(Math.min(activeIdx + 1, items.length - 1));
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      setActive(Math.max(activeIdx - 1, 0));
+    } else if (ev.key === 'Enter') {
+      if (activeIdx >= 0 && activeIdx < items.length) {
+        ev.preventDefault();
+        const opt = options.find(o => o.value === items[activeIdx].dataset.id);
+        if (opt) { isMulti ? addMulti(opt) : selectSingle(opt); }
+      }
+    } else if (ev.key === 'Escape') {
+      list.style.display = 'none';
+    } else if (ev.key === 'Backspace' && isMulti && txt.value === '' && selectedIds.length > 0) {
+      selectedIds.pop();
+      renderChips();
+      updateList();
+      wrap.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+
+  // Au blur : on cache la liste et, en mode simple, on rétablit le label
+  // correspondant à la sélection (sinon on vide l'input si rien ne correspond).
+  txt.addEventListener('blur', () => {
+    setTimeout(() => { list.style.display = 'none'; }, 150);
+    if (!isMulti && hidden) {
+      const direct = options.find(o => o.label.toLowerCase() === txt.value.toLowerCase());
+      if (direct) {
+        txt.value = direct.label;
+        hidden.value = direct.value;
+      } else if (!txt.value) {
+        hidden.value = '';
+      } else if (hidden.value) {
+        const prev = options.find(o => o.value === hidden.value);
+        if (prev) txt.value = prev.label;
+      } else {
+        txt.value = '';
+      }
+    }
+  });
+
+  // Reset propre quand le formulaire est réinitialisé
+  wrap._reset = () => {
+    selectedIds.length = 0;
+    txt.value = '';
+    if (hidden) hidden.value = '';
+    renderChips();
+    list.style.display = 'none';
+    activeIdx = -1;
+  };
+
+  return wrap;
+}
+
+function readField(col, fieldEl) {
+  const base = baseTypeOf(col.type);
+  if (base === 'Bool') return fieldEl.querySelector('input[type="checkbox"]').checked;
+
+  // Détection par STRUCTURE du champ (plus robuste que par préférence de widget) :
+  // un champ Multi rendu en chips, ou en groupe options radio/checkbox, ou en autocomplete.
+  const chipGroup = fieldEl.querySelector('.chip-group');
+  if (chipGroup) {
+    return Array.from(chipGroup.querySelectorAll('.chip.selected'))
+      .map(c => c.dataset.val);
+  }
+
+  // Auto-complétion (Choice/ChoiceList/Ref/RefList)
+  const acRoot = fieldEl.querySelector('.field-ac');
+  if (acRoot) {
+    if (base === 'ChoiceList' || base === 'RefList') {
+      return Array.from(fieldEl.querySelectorAll('.field-ac-chip[data-id]'))
+        .map(c => c.dataset.id);
+    }
+    const hidden = fieldEl.querySelector('.field-ac-id');
+    return hidden ? hidden.value : '';
+  }
+
+  // Boutons radio / cases à cocher
+  const optionsGroup = fieldEl.querySelector('.field-options-group');
+  if (optionsGroup) {
+    if (base === 'ChoiceList' || base === 'RefList') {
+      return Array.from(optionsGroup.querySelectorAll('input[type="checkbox"]:checked'))
+        .map(cb => cb.value);
+    }
+    const checked = optionsGroup.querySelector('input[type="radio"]:checked');
+    return checked ? checked.value : '';
+  }
+
+  if (base === 'ChoiceList' || base === 'RefList') {
+    const sel = fieldEl.querySelector('select');
+    if (!sel) return [];
+    return Array.from(sel.selectedOptions)
+      .map(o => o.value)
+      .filter(v => v !== '');
+  }
+  const inp = fieldEl.querySelector('input, select, textarea');
+  if (!inp) return null;
+  return inp.value;
+}
+
+function clearErrors() {
+  document.querySelectorAll('.field.has-error').forEach(f => {
+    f.classList.remove('has-error');
+    const err = f.querySelector('.error');
+    if (err) err.textContent = '';
+  });
+}
+
+function setFieldError(colId, msg) {
+  const f = document.querySelector(`.field[data-col="${CSS.escape(colId)}"]`);
+  if (!f) return;
+  f.classList.add('has-error');
+  const err = f.querySelector('.error');
+  if (err) err.textContent = msg;
+}
+
+async function onSubmit(ev) {
+  ev.preventDefault();
+  clearErrors();
+
+  const fields = {};
+  let firstErrorField = null;
+
+  for (const col of state.columns) {
+    const fieldEl = document.querySelector(`.field[data-col="${CSS.escape(col.colId)}"]`);
+    if (!fieldEl) continue;
+    // Champ masqué par la logique conditionnelle : on ne lit pas, on ne valide pas, on n'envoie pas
+    if (fieldEl.classList.contains('field-hidden')) continue;
+    const raw = readField(col, fieldEl);
+    const { value, error } = validateField(col, raw);
+    if (error) {
+      setFieldError(col.colId, error);
+      if (!firstErrorField) firstErrorField = fieldEl;
+      continue;
+    }
+    if (value !== null && value !== undefined && !(typeof value === 'string' && value === '')) {
+      fields[col.colId] = value;
+    }
+  }
+
+  if (firstErrorField) {
+    showToast("Le formulaire contient des erreurs", 'err');
+    firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  if (Object.keys(fields).length === 0) {
+    showToast("Aucune donnée à enregistrer", 'err');
+    return;
+  }
+
+  const submitBtn = ev.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    // Contrôle d'unicité (par colonne + composites)
+    const uniqueErrors = await checkUniqueness(fields);
+    if (Object.keys(uniqueErrors).length > 0) {
+      let firstErr = null;
+      for (const [colId, msg] of Object.entries(uniqueErrors)) {
+        setFieldError(colId, msg);
+        if (!firstErr) {
+          firstErr = document.querySelector(`.field[data-col="${CSS.escape(colId)}"]`);
+        }
+      }
+      showToast("Doublon détecté", 'err');
+      if (firstErr) firstErr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (STANDALONE) {
+      await submitStandalone(fields);
+      showStandaloneSuccess();
+    } else {
+      await grist.selectedTable.create({ fields });
+      showToast("Ligne ajoutée ✓", 'ok');
+      ev.target.reset();
+      clearErrors();
+    }
+  } catch (e) {
+    console.error('[form-validator] échec de la création :', e);
+    showToast("Échec de l'enregistrement : " + (e.message || e), 'err');
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+//
+// ─── Vérification d'unicité ────────────────────────────────────────────────
+//
+function valuesEqual(a, b) {
+  if (a === b) return true;
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!valuesEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (typeof a === 'number' || typeof b === 'number') {
+    const na = Number(a), nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb)) return na === nb;
+  }
+  return String(a) === String(b);
+}
+
+async function fetchExistingRows() {
+  if (!state.tableId) throw new Error("Aucune table associée");
+  if (STANDALONE) {
+    if (!state.server || !state.docId) throw new Error("Configuration du lien incomplète");
+    const url = `${state.server}/api/docs/${state.docId}/tables/${state.tableId}/records`;
+    const resp = await fetch(url, { credentials: 'omit' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    // Convertit le format records:[{id,fields:{...}}] → format colonne {id:[…], colId:[…]}
+    const out = { id: [] };
+    for (const rec of data.records || []) {
+      out.id.push(rec.id);
+      for (const [k, v] of Object.entries(rec.fields || {})) {
+        if (!out[k]) out[k] = new Array(out.id.length - 1).fill(null);
+        out[k].push(v);
+      }
+      // Aligne toutes les colonnes connues
+      for (const k of Object.keys(out)) {
+        if (k === 'id') continue;
+        while (out[k].length < out.id.length) out[k].push(null);
+      }
+    }
+    return out;
+  }
+  return await grist.docApi.fetchTable(state.tableId);
+}
+
+async function checkUniqueness(fields) {
+  const errors = {};
+
+  const uniqueCols = state.columns
+    .filter(c => state.validators[c.colId] && state.validators[c.colId].unique)
+    .map(c => c.colId)
+    .filter(colId => colId in fields);
+
+  const groups = (state.uniqueGroups || []).filter(g =>
+    Array.isArray(g) && g.length >= 2 && g.every(c => c in fields));
+
+  if (uniqueCols.length === 0 && groups.length === 0) return errors;
+
+  let table;
+  try {
+    table = await fetchExistingRows();
+  } catch (e) {
+    console.warn('[form-validator] Contrôle d\'unicité ignoré (lecture impossible) :', e);
+    return errors;
+  }
+
+  const rowCount = table.id ? table.id.length : 0;
+  if (rowCount === 0) return errors;
+
+  // Unicité par colonne
+  for (const colId of uniqueCols) {
+    const colData = table[colId];
+    if (!colData) continue;
+    const target = fields[colId];
+    for (let i = 0; i < rowCount; i++) {
+      if (valuesEqual(colData[i], target)) {
+        errors[colId] = "Cette valeur existe déjà dans la table";
+        break;
+      }
+    }
+  }
+
+  // Unicité composite
+  for (const group of groups) {
+    if (!group.every(c => table[c])) continue;
+    let dup = false;
+    for (let i = 0; i < rowCount; i++) {
+      let match = true;
+      for (const c of group) {
+        if (!valuesEqual(table[c][i], fields[c])) { match = false; break; }
+      }
+      if (match) { dup = true; break; }
+    }
+    if (dup) {
+      const labels = group.map(c => {
+        const col = state.columns.find(x => x.colId === c);
+        return col ? (col.label || c) : c;
+      }).join(' + ');
+      for (const c of group) {
+        if (!errors[c]) errors[c] = `Doublon : la combinaison (${labels}) existe déjà`;
+      }
+    }
+  }
+
+  return errors;
+}
+
+//
+// ─── Soumission en mode standalone (visiteur non connecté) ─────────────────
+//
+async function submitStandalone(fields) {
+  if (!state.server || !state.docId || !state.tableId) {
+    throw new Error("Configuration du lien incomplète");
+  }
+  const url = `${state.server}/api/docs/${state.docId}/tables/${state.tableId}/records?utm_source=grist-forms`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'omit',
+    body: JSON.stringify({ records: [{ fields }] }),
+  });
+  if (!resp.ok) {
+    let msg = `HTTP ${resp.status}`;
+    try {
+      const j = await resp.json();
+      if (j && j.error) {
+        const km = /KeyError '(.*)'/.exec(j.error);
+        msg = km ? `Colonne « ${km[1] } » inconnue dans la table` : j.error;
+      }
+    } catch (e) { /* ignore */ }
+    throw new Error(msg);
+  }
+  return resp.json();
+}
+
+function showStandaloneSuccess() {
+  const host = document.getElementById('form-host');
+  host.innerHTML = '';
+  const card = el('div', { class: 'form-card', style: 'text-align:center; padding:36px 22px;' });
+  card.appendChild(el('div',
+    { style: 'font-size:2.6rem; color: var(--good); line-height:1;' }, '✓'));
+  card.appendChild(el('h3',
+    { style: 'margin: 12px 0 6px; font-size:1.05rem; font-weight:700;' },
+    state.standaloneSuccess));
+  card.appendChild(el('p',
+    { style: 'color: var(--muted); font-size:0.85rem; margin-bottom:18px;' },
+    "Vos données ont été ajoutées au document."));
+  const btn = el('button', { class: 'btn primary', type: 'button' }, 'Soumettre une autre réponse');
+  btn.addEventListener('click', () => location.reload());
+  card.appendChild(btn);
+  host.appendChild(card);
+}
+
+//
+// ─── Panneau de configuration ──────────────────────────────────────────────
+//
+function renderFeatureToggles(body) {
+  const wrap = el('div', { class: 'feature-toggles' });
+  wrap.appendChild(el('div', { class: 'feature-toggles-title' },
+    'Options affichées par champ'));
+
+  // Toggle "règles de validation"
+  const valCb = el('input', { type: 'checkbox', id: 'tog-show-validation' });
+  valCb.checked = !!state.showValidationFields;
+  valCb.addEventListener('change', () => {
+    // Préserve les valeurs saisies dans le panneau avant de recharger
+    state.validators = readConfigPanel();
+    state.showValidationFields = valCb.checked;
+    renderConfigPanel();
+  });
+  const valLbl = el('label', { for: 'tog-show-validation' }, [
+    'Règles de validation',
+    el('em', {}, 'format, regex, valeurs min/max, longueurs, message d\'erreur'),
+  ]);
+  wrap.appendChild(el('div', { class: 'feature-toggle' }, [valCb, valLbl]));
+
+  // Toggle "logique conditionnelle"
+  const condCb = el('input', { type: 'checkbox', id: 'tog-show-conditional' });
+  condCb.checked = !!state.showConditionalFields;
+  condCb.addEventListener('change', () => {
+    state.validators = readConfigPanel();
+    state.showConditionalFields = condCb.checked;
+    renderConfigPanel();
+  });
+  const condLbl = el('label', { for: 'tog-show-conditional' }, [
+    'Logique conditionnelle',
+    el('em', {}, 'champ affiché uniquement si une condition est remplie (showIf)'),
+  ]);
+  wrap.appendChild(el('div', { class: 'feature-toggle' }, [condCb, condLbl]));
+
+  body.appendChild(wrap);
+}
+
+function renderConfigPanel() {
+  const body = $('#config-body');
+  body.innerHTML = '';
+
+  // Bandeau de préférences en tête (affichage des sections avancées)
+  renderFeatureToggles(body);
+
+  if (state.columns.length === 0) {
+    body.appendChild(el('p', { class: 'hint' }, "Aucune colonne à configurer."));
+    return;
+  }
+
+  state.columns.forEach((col, colIdx) => {
+    const ovr  = state.validators[col.colId] || {};
+    const base = baseTypeOf(col.type);
+    const card = el('div', { class: 'col-config', 'data-col': col.colId });
+
+    const totalCols = state.columns.length;
+    const upBtn = el('button', {
+      type: 'button', title: 'Monter ce champ',
+    }, '▲');
+    const downBtn = el('button', {
+      type: 'button', title: 'Descendre ce champ',
+    }, '▼');
+    if (colIdx === 0) upBtn.disabled = true;
+    if (colIdx === totalCols - 1) downBtn.disabled = true;
+    upBtn.addEventListener('click',   () => onMoveCol(col.colId, -1));
+    downBtn.addEventListener('click', () => onMoveCol(col.colId,  1));
+
+    card.appendChild(el('div', { class: 'col-config-head' }, [
+      el('span', { class: 'col-reorder' }, [upBtn, downBtn]),
+      el('strong', {}, col.label + ' '),
+      el('span', { class: 'type-badge' }, col.type),
+    ]));
+
+    // Présentation : label affiché et description (tous types)
+    card.appendChild(el('div', { class: 'row' }, [
+      el('div', { class: 'full' }, [
+        el('label', {}, 'Label affiché (vide = label Grist)'),
+        el('input', {
+          type: 'text', 'data-k': 'customLabel',
+          value: ovr.customLabel || '', placeholder: col.label,
+        }),
+      ]),
+    ]));
+
+    const descTa = el('textarea', {
+      'data-k': 'description', rows: '2',
+      placeholder: 'Ex : format attendu, exemple, consigne…',
+    });
+    descTa.value = ovr.description || '';
+    card.appendChild(el('div', { class: 'row' }, [
+      el('div', { class: 'full' }, [
+        el('label', {}, 'Description / aide (sous le label)'),
+        descTa,
+      ]),
+    ]));
+
+    // Logique conditionnelle : afficher ce champ uniquement si …
+    if (state.showConditionalFields) {
+      const showIfTa = el('textarea', {
+        'data-k': 'showIf', rows: '3',
+        placeholder: "Vide = toujours afficher. Ex :\nform.Type == 'Particulier'\nlen(form.Mail) > 1",
+      });
+      showIfTa.value = ovr.showIf || '';
+      card.appendChild(el('div', { class: 'row' }, [
+        el('div', { class: 'full' }, [
+          el('label', {}, 'Afficher uniquement si (logique conditionnelle)'),
+          showIfTa,
+          el('div', { class: 'hint' },
+            "Syntaxe : form.<colonne> <op> <valeur> — ou fn(form.<colonne>) <op> <valeur>. " +
+            "Opérateurs : == != < <= > >=. Fonctions : len, lower, upper, trim. " +
+            "Valeurs : 'texte', \"texte\", nombre, true / false / null. " +
+            "Une condition par ligne (ET logique). Vide = toujours afficher."),
+        ]),
+      ]));
+    }
+
+    // Apparence : menu déroulant / radio / chips / cases à cocher / auto-complétion
+    if (base === 'Choice' || base === 'Ref' || base === 'ChoiceList' || base === 'RefList') {
+      const isMulti = (base === 'ChoiceList' || base === 'RefList');
+      const choices = isMulti
+        ? [['auto',         'Auto · chips cliquables (conseillé)'],
+           ['select',       'Menu déroulant (multi)'],
+           ['checkbox',     'Cases à cocher'],
+           ['autocomplete', 'Auto-complétion (recherche + sélection multiple)']]
+        : [['auto',         'Auto · radio si ≤ 5 choix, sinon menu'],
+           ['select',       'Menu déroulant'],
+           ['radio',        'Boutons radio'],
+           ['autocomplete', 'Auto-complétion (tapez le début pour filtrer)']];
+      card.appendChild(el('div', { class: 'row' }, [
+        el('div', { class: 'full' }, [
+          el('label', {}, 'Apparence du champ'),
+          (() => {
+            const sel = el('select', { 'data-k': 'widget' });
+            for (const [val, lbl] of choices) {
+              const opt = el('option', { value: val }, lbl);
+              if ((ovr.widget || 'auto') === val) opt.selected = true;
+              sel.appendChild(opt);
+            }
+            return sel;
+          })(),
+        ]),
+      ]));
+    }
+
+    // Filtre des valeurs proposées (Ref / RefList uniquement)
+    if (base === 'Ref' || base === 'RefList') {
+      const filterTa = el('textarea', {
+        'data-k': 'refFilter', rows: '3',
+        placeholder: "Ex :\nchoice.Decision_1 == 'Accepté'\nchoice.Statut != 'Archivé'",
+      });
+      filterTa.value = ovr.refFilter || '';
+      card.appendChild(el('div', { class: 'row' }, [
+        el('div', { class: 'full' }, [
+          el('label', {}, 'Filtre des valeurs proposées'),
+          filterTa,
+          el('div', { class: 'hint' },
+            "Syntaxe : choice.<colonne> <op> <valeur> — ou fn(choice.<colonne>) <op> <valeur>. " +
+            "Opérateurs : == != < <= > >=. Fonctions : len, lower, upper, trim. " +
+            "Valeurs : 'texte', \"texte\", nombre, true / false / null. " +
+            "Une condition par ligne (ET logique). Ligne commençant par # = commentaire."),
+        ]),
+      ]));
+    }
+
+    // Règles de validation (format, regex, min, max, longueur, message)
+    if (state.showValidationFields) {
+      if (base === 'Text' || base === 'Any') {
+        const row = el('div', { class: 'row' }, [
+          el('div', {}, [
+            el('label', {}, 'Format prédéfini'),
+            (() => {
+              const sel = el('select', { 'data-k': 'format' });
+              for (const f of ['none', 'email', 'phone', 'url']) {
+                const opt = el('option', { value: f }, f);
+                if ((ovr.format || 'none') === f) opt.selected = true;
+                sel.appendChild(opt);
+              }
+              return sel;
+            })(),
+          ]),
+          el('div', {}, [
+            el('label', {}, 'Message d\'erreur (optionnel)'),
+            el('input', { type: 'text', 'data-k': 'errorMsg', value: ovr.errorMsg || '' }),
+          ]),
+        ]);
+        card.appendChild(row);
+
+        card.appendChild(el('div', { class: 'row' }, [
+          el('div', { class: 'full' }, [
+            el('label', {}, 'Regex personnalisée (priorité sur le format)'),
+            el('input', { type: 'text', 'data-k': 'regex', value: ovr.regex || '', placeholder: 'ex. ^[A-Z]{2}\\d{4}$' }),
+          ]),
+        ]));
+
+        card.appendChild(el('div', { class: 'row' }, [
+          el('div', {}, [
+            el('label', {}, 'Longueur min'),
+            el('input', { type: 'number', 'data-k': 'minLength', value: ovr.minLength ?? '', min: '0' }),
+          ]),
+          el('div', {}, [
+            el('label', {}, 'Longueur max'),
+            el('input', { type: 'number', 'data-k': 'maxLength', value: ovr.maxLength ?? '', min: '0' }),
+          ]),
+        ]));
+      }
+      else if (base === 'Numeric' || base === 'Int') {
+        card.appendChild(el('div', { class: 'row' }, [
+          el('div', {}, [
+            el('label', {}, 'Valeur min'),
+            el('input', { type: 'number', 'data-k': 'min', value: ovr.min ?? '', step: 'any' }),
+          ]),
+          el('div', {}, [
+            el('label', {}, 'Valeur max'),
+            el('input', { type: 'number', 'data-k': 'max', value: ovr.max ?? '', step: 'any' }),
+          ]),
+        ]));
+        card.appendChild(el('div', { class: 'row' }, [
+          el('div', { class: 'full' }, [
+            el('label', {}, 'Message d\'erreur (optionnel)'),
+            el('input', { type: 'text', 'data-k': 'errorMsg', value: ovr.errorMsg || '' }),
+          ]),
+        ]));
+      }
+      else {
+        card.appendChild(el('div', { class: 'hint' },
+          "Validation automatique selon le type Grist. Pas de surcharge supplémentaire pour ce type."));
+      }
+    }
+
+    // ── Groupe des 3 cases binaires (inclure / obligatoire / unique) ─────
+    // Pattern : <label class="col-flag">[checkbox][texte]</label> — clic n'importe où
+    // dans le label toggle la case, et tout est aligné proprement à gauche.
+    const incCb = el('input', { type: 'checkbox', 'data-k': 'included' });
+    incCb.checked = ovr.included !== false;        // défaut : inclus
+
+    const reqCb = el('input', { type: 'checkbox', 'data-k': 'required' });
+    reqCb.checked = !!ovr.required;
+
+    const uniqCb = el('input', { type: 'checkbox', 'data-k': 'unique' });
+    uniqCb.checked = !!ovr.unique;
+
+    card.appendChild(el('div', { class: 'col-flags' }, [
+      el('label', { class: 'col-flag' }, [
+        incCb,
+        el('span', {}, 'Inclure ce champ dans le formulaire'),
+      ]),
+      el('label', { class: 'col-flag' }, [
+        reqCb,
+        el('span', {}, 'Champ obligatoire (doit être renseigné)'),
+      ]),
+      el('label', { class: 'col-flag' }, [
+        uniqCb,
+        el('span', {}, 'Interdire les doublons (valeur unique dans la table)'),
+      ]),
+    ]));
+
+    // Carte grisée si la colonne est exclue, mise à jour en direct
+    if (ovr.included === false) card.classList.add('excluded');
+    incCb.addEventListener('change', () => {
+      card.classList.toggle('excluded', !incCb.checked);
+    });
+
+    body.appendChild(card);
+  });
+
+  renderTextBlocksSection(body);
+  renderUniqueGroupsSection(body);
+  renderValidationColumnSection(body);
+  renderPublicLinkSection(body);
+}
+
+function onMoveCol(colId, direction) {
+  // Capture les éditions en cours pour ne pas perdre les valeurs non sauvegardées
+  state.validators = readConfigPanel();
+  // (textBlocks et uniqueGroups sont déjà à jour via leurs écouteurs propres)
+  if (!moveField(colId, direction)) return;
+  renderConfigPanel();
+}
+
+function renderTextBlocksSection(body) {
+  body.appendChild(el('div', { class: 'config-section-title' }, "Blocs de texte"));
+
+  const desc = el('div', { class: 'section-desc' });
+  desc.innerHTML =
+    "Insérez des paragraphes libres dans le formulaire (introduction, consignes, " +
+    "séparateurs de section, mentions légales…). Les sauts de ligne sont préservés. " +
+    "La position peut être <em>tout en haut</em>, <em>tout en bas</em>, ou juste avant un champ donné.";
+  body.appendChild(desc);
+
+  const listEl = el('div', { id: 'text-blocks-list', style: 'margin-bottom:8px;' });
+  body.appendChild(listEl);
+  renderTextBlocksList(listEl);
+
+  const addBtn = el('button', { type: 'button', class: 'btn small' }, '+ Ajouter un bloc de texte');
+  addBtn.addEventListener('click', () => {
+    state.textBlocks = [...(state.textBlocks || []), { content: '', position: '__top__' }];
+    renderTextBlocksList(listEl);
+  });
+  body.appendChild(el('div', { class: 'section-actions' }, [addBtn]));
+}
+
+function renderTextBlocksList(container) {
+  container.innerHTML = '';
+  const blocks = state.textBlocks || [];
+  if (blocks.length === 0) {
+    container.appendChild(el('div', { class: 'hint', style: 'margin-bottom:0;' },
+      "Aucun bloc de texte défini."));
+    return;
+  }
+  blocks.forEach((block, idx) => {
+    const card = el('div', {
+      style: 'border:1px solid var(--border); border-radius:6px; padding:10px; margin-bottom:8px;'
+    });
+
+    const head = el('div', { style: 'display:flex; align-items:center; gap:6px; margin-bottom:8px;' });
+    head.appendChild(el('strong', { style: 'font-size:0.78rem;' }, `Bloc ${idx + 1}`));
+    const rmBtn = el('button', {
+      type: 'button', class: 'btn-icon',
+      style: 'margin-left:auto; padding:2px 6px;', title: 'Supprimer ce bloc'
+    }, '✕');
+    rmBtn.addEventListener('click', () => {
+      state.textBlocks = state.textBlocks.filter((_, i) => i !== idx);
+      renderTextBlocksList(container);
+    });
+    head.appendChild(rmBtn);
+    card.appendChild(head);
+
+    card.appendChild(el('label', {
+      style: 'display:block; font-size:0.72rem; color:var(--muted); margin-bottom:2px; ' +
+             'font-weight:600; text-transform:uppercase; letter-spacing:0.3px;'
+    }, 'Position'));
+
+    const posSelect = el('select', {
+      style: 'width:100%; padding:6px 8px; border:1px solid var(--border); ' +
+             'border-radius:5px; font-size:0.82rem; font-family:inherit; margin-bottom:8px;'
+    });
+    posSelect.appendChild(el('option', { value: '__top__' }, 'Tout en haut du formulaire'));
+    for (const col of state.columns) {
+      posSelect.appendChild(el('option', { value: col.colId },
+        `Avant le champ : ${col.label || col.colId}`));
+    }
+    posSelect.appendChild(el('option', { value: '__bottom__' },
+      'Tout en bas (avant les boutons)'));
+
+    // Si la colonne référencée n'existe plus, on retombe sur __top__
+    const validPositions = new Set(['__top__', '__bottom__', ...state.columns.map(c => c.colId)]);
+    posSelect.value = validPositions.has(block.position) ? block.position : '__top__';
+    if (posSelect.value !== block.position) block.position = posSelect.value;
+    posSelect.addEventListener('change', () => {
+      state.textBlocks[idx].position = posSelect.value;
+    });
+    card.appendChild(posSelect);
+
+    card.appendChild(el('label', {
+      style: 'display:block; font-size:0.72rem; color:var(--muted); margin-bottom:2px; ' +
+             'font-weight:600; text-transform:uppercase; letter-spacing:0.3px;'
+    }, 'Contenu'));
+
+    const ta = el('textarea', {
+      placeholder: 'Texte affiché aux utilisateurs du formulaire…',
+      rows: '3',
+      style: 'width:100%; padding:6px 8px; border:1px solid var(--border); ' +
+             'border-radius:5px; font-size:0.82rem; font-family:inherit; ' +
+             'resize:vertical; min-height:60px; line-height:1.4;'
+    });
+    ta.value = block.content || '';
+    ta.addEventListener('input', () => {
+      state.textBlocks[idx].content = ta.value;
+    });
+    card.appendChild(ta);
+
+    container.appendChild(card);
+  });
+}
+
+function renderUniqueGroupsSection(body) {
+  body.appendChild(el('div', { class: 'config-section-title' },
+    "Contraintes d'unicité composite"));
+
+  const desc = el('div', { class: 'section-desc' });
+  desc.innerHTML =
+    "Combinaisons de colonnes qui doivent être uniques <strong>ensemble</strong>. " +
+    "Une ligne sera rejetée si une autre possède exactement les mêmes valeurs sur " +
+    "<em>toutes</em> les colonnes du groupe (différent de cocher chaque colonne en « unique » individuellement). " +
+    "Vérification effectuée à la soumission via une lecture de la table.";
+  body.appendChild(desc);
+
+  const listEl = el('div', { id: 'unique-groups-list', style: 'margin-bottom:8px;' });
+  body.appendChild(listEl);
+  renderUniqueGroupsList(listEl);
+
+  const formWrap = el('div', {
+    style: 'border:1px dashed var(--border); padding:10px; border-radius:6px;'
+  });
+  formWrap.appendChild(el('label', {
+    style: 'display:block; font-size:0.72rem; color:var(--muted); margin-bottom:4px; ' +
+           'font-weight:600; text-transform:uppercase; letter-spacing:0.3px;'
+  }, "Nouvelle contrainte (Ctrl+clic pour sélectionner 2 colonnes ou plus)"));
+
+  const select = el('select', {
+    id: 'new-group-cols', multiple: 'multiple',
+    size: Math.min(Math.max(state.columns.length, 3), 6),
+    style: 'width:100%; padding:6px 8px; border:1px solid var(--border); ' +
+           'border-radius:5px; font-size:0.82rem; font-family:inherit;'
+  });
+  for (const col of state.columns) {
+    select.appendChild(el('option', { value: col.colId }, col.label || col.colId));
+  }
+  formWrap.appendChild(select);
+
+  const addBtn = el('button', {
+    type: 'button', class: 'btn small',
+    style: 'margin-top:6px;'
+  }, 'Ajouter cette contrainte');
+  addBtn.addEventListener('click', () => {
+    const selected = Array.from(select.selectedOptions).map(o => o.value);
+    if (selected.length < 2) {
+      showToast("Sélectionnez au moins 2 colonnes", 'err');
+      return;
+    }
+    const key = JSON.stringify([...selected].sort());
+    const exists = (state.uniqueGroups || []).some(g => JSON.stringify([...g].sort()) === key);
+    if (exists) {
+      showToast("Cette combinaison existe déjà", 'err');
+      return;
+    }
+    state.uniqueGroups = [...(state.uniqueGroups || []), selected];
+    renderUniqueGroupsList(listEl);
+    select.selectedIndex = -1;
+  });
+  formWrap.appendChild(addBtn);
+  body.appendChild(formWrap);
+}
+
+function renderUniqueGroupsList(container) {
+  container.innerHTML = '';
+  const groups = state.uniqueGroups || [];
+  if (groups.length === 0) {
+    container.appendChild(el('div', { class: 'hint', style: 'margin-bottom:0;' },
+      "Aucune contrainte composite définie."));
+    return;
+  }
+  groups.forEach((group, idx) => {
+    const row = el('div', {
+      style: 'display:flex; align-items:center; gap:6px; padding:8px 10px; ' +
+             'border:1px solid var(--border); border-radius:6px; margin-bottom:6px; flex-wrap:wrap;'
+    });
+    group.forEach((colId, i) => {
+      const col = state.columns.find(c => c.colId === colId);
+      const lbl = col ? (col.label || col.colId) : colId;
+      row.appendChild(el('span', { class: 'multi-tag' }, lbl));
+      if (i < group.length - 1) {
+        row.appendChild(el('span', { style: 'color:var(--muted); font-size:0.85rem;' }, '+'));
+      }
+    });
+    const rmBtn = el('button', {
+      type: 'button', class: 'btn-icon',
+      style: 'margin-left:auto; padding:2px 6px;', title: 'Supprimer'
+    }, '✕');
+    rmBtn.addEventListener('click', () => {
+      state.uniqueGroups = state.uniqueGroups.filter((_, i) => i !== idx);
+      renderUniqueGroupsList(container);
+    });
+    row.appendChild(rmBtn);
+    container.appendChild(row);
+  });
+}
+
+function renderPublicLinkSection(body) {
+  body.appendChild(el('div', { class: 'config-section-title' },
+    'Lien public (visiteur non connecté)'));
+
+  const desc = el('div', { class: 'section-desc' });
+  desc.innerHTML =
+    "Génère une URL autonome qui peut être partagée avec un visiteur sans compte Grist. " +
+    "<strong>Prérequis côté Grist :</strong> ouvrez le document en accès public et ajoutez " +
+    "des <em>Access Rules</em> pour n'autoriser que la création de lignes dans cette table.";
+  body.appendChild(desc);
+
+  // Bloc d'aide repliable (procédure complète)
+  const help = document.createElement('details');
+  help.className = 'help-block';
+  help.innerHTML = `
+    <summary>Voir la procédure de configuration des Access Rules</summary>
+    <div class="help-body">
+      <p>À faire une seule fois sur le document, depuis votre compte propriétaire :</p>
+      <ol>
+        <li>Ouvrez <strong>Access Rules</strong> (icône bouclier dans le panneau latéral gauche).</li>
+        <li>Section <strong>Special Rules</strong> → décochez <code>Allow editors to edit structure</code>.
+          L'avertissement rouge en haut doit disparaître.</li>
+        <li>Section <strong>Default Rules</strong> → cliquez <code>Add Default Rule</code> et saisissez :
+          <ul style="margin: 4px 0 0 18px;">
+            <li>Condition : <code>user.Access != OWNER</code></li>
+            <li>Permission : cliquez <strong>Deny All</strong> — les 4 cases doivent passer en
+              <span class="perm-badge red">R</span>
+              <span class="perm-badge red">U</span>
+              <span class="perm-badge red">C</span>
+              <span class="perm-badge red">D</span>
+              (lecture / mise à jour / création / suppression toutes interdites).</li>
+          </ul>
+        </li>
+        <li>Cliquez <strong>Add Table Rules</strong> et choisissez la table cible
+          (<code id="help-table-name">${state.tableId || 'Table1'}</code>) :
+          <ul style="margin: 4px 0 0 18px;">
+            <li>Condition : <em>laissez vide</em> (= « Everyone »).</li>
+            <li>Permission : cliquez deux fois sur <strong>C</strong> (Create) jusqu'à ce qu'il passe en
+              <span class="perm-badge green">C</span>. Les autres restent à <code>—</code>
+              (héritent du Deny par défaut).</li>
+          </ul>
+        </li>
+        <li>Cliquez <strong>Save</strong> en haut à droite pour valider les règles.</li>
+        <li>Ouvrez le menu <strong>Share</strong> (en haut à droite) → <strong>Manage Users</strong> →
+          activez <strong>Public access</strong> et choisissez le rôle <strong>Editor</strong>.</li>
+      </ol>
+      <div class="help-tip">
+        <strong>Vérification rapide :</strong> ouvrez le lien public dans une fenêtre de navigation privée
+        (sans session Grist) et soumettez un essai. Si vous obtenez l'erreur
+        <em>« Blocked by table create access rules »</em>, l'étape 4 (Allow Create sur la table cible) est
+        manquante ou mal configurée.
+      </div>
+    </div>`;
+  body.appendChild(help);
+
+  body.appendChild(el('div', { class: 'col-name-row' }, [
+    el('label', { for: 'standalone-title' }, 'Titre du formulaire (vu par le visiteur)'),
+    el('input', {
+      type: 'text', id: 'standalone-title',
+      value: state.standaloneTitle || 'Formulaire', placeholder: 'Formulaire',
+    }),
+  ]));
+
+  body.appendChild(el('div', { class: 'col-name-row' }, [
+    el('label', { for: 'standalone-success' }, 'Message de confirmation après soumission'),
+    el('input', {
+      type: 'text', id: 'standalone-success',
+      value: state.standaloneSuccess || 'Merci, votre réponse a été enregistrée.',
+    }),
+  ]));
+
+  const docUrlDefault = state.docUrl
+    || (state.server && state.docId ? `${state.server}/doc/${state.docId}` : '');
+  body.appendChild(el('div', { class: 'col-name-row' }, [
+    el('label', { for: 'standalone-doc-url' }, 'URL du document Grist'),
+    el('input', {
+      type: 'text', id: 'standalone-doc-url',
+      value: docUrlDefault,
+      placeholder: 'https://votre-grist/o/orga/doc/abc123…',
+    }),
+  ]));
+
+  const genBtn = el('button', { type: 'button', class: 'btn small primary' }, 'Générer & copier le lien');
+  genBtn.addEventListener('click', onGeneratePublicLink);
+  body.appendChild(el('div', { class: 'section-actions' }, [genBtn]));
+
+  body.appendChild(el('div', {
+    id: 'public-link-output',
+    class: 'python-preview',
+    style: 'display:none; white-space: pre-wrap; word-break: break-all;',
+  }));
+}
+
+async function onGeneratePublicLink(ev) {
+  const btn = ev.currentTarget;
+
+  // Lit les valeurs courantes du panneau
+  state.validators        = readConfigPanel();
+  state.standaloneTitle   = (document.getElementById('standalone-title').value   || 'Formulaire').trim();
+  state.standaloneSuccess = (document.getElementById('standalone-success').value || 'Merci, votre réponse a été enregistrée.').trim();
+  const docUrl            = (document.getElementById('standalone-doc-url').value || '').trim();
+
+  if (!docUrl) {
+    showToast("Renseignez l'URL du document Grist", 'err');
+    return;
+  }
+  if (!parseGristDocUrl(docUrl)) {
+    showToast("URL Grist non reconnue (attendue : .../doc/{docId} ou .../{docId}/...)", 'err');
+    return;
+  }
+  state.docUrl = docUrl;
+
+  // Persiste la config (sans bloquer la génération du lien si setOption échoue)
+  try {
+    await grist.setOption('validators',        state.validators);
+    await grist.setOption('uniqueGroups',      state.uniqueGroups || []);
+    await grist.setOption('textBlocks',        state.textBlocks || []);
+    await grist.setOption('fieldOrder',        state.fieldOrder || []);
+    await grist.setOption('standaloneTitle',   state.standaloneTitle);
+    await grist.setOption('standaloneSuccess', state.standaloneSuccess);
+    await grist.setOption('docUrl',            state.docUrl);
+  } catch (e) { console.warn('[form-validator] setOption :', e); }
+
+  // Recharge le schéma pour que refOptions reflète d'éventuels nouveaux filtres
+  try { await loadSchema(); } catch (e) { console.warn('[form-validator] loadSchema:', e); }
+
+  const cfg = {
+    title:          state.standaloneTitle,
+    successMessage: state.standaloneSuccess,
+    docUrl:         state.docUrl,
+    tableId:        state.tableId,
+    columns: state.columns.map(c => ({
+      colId: c.colId, label: c.label, type: c.type,
+      choices: c.choices, refOptions: c.refOptions,
+    })),
+    validators:   state.validators,
+    uniqueGroups: state.uniqueGroups || [],
+    textBlocks:   state.textBlocks || [],
+    fieldOrder:   state.fieldOrder || [],
+  };
+  const cfgB64 = encodeStandaloneCfg(cfg);
+  const pageUrl = window.location.href.split('#')[0].split('?')[0];
+  const publicUrl = `${pageUrl}#cfg=${cfgB64}`;
+
+  const out = document.getElementById('public-link-output');
+  out.style.display = 'block';
+  out.textContent = publicUrl;
+
+  btn.disabled = true;
+  try {
+    await navigator.clipboard.writeText(publicUrl);
+    showToast("Lien copié dans le presse-papiers ✓", 'ok');
+  } catch (e) {
+    showToast("Lien généré (copiez-le manuellement ci-dessous)", '');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderValidationColumnSection(body) {
+  body.appendChild(el('div', { class: 'config-section-title' },
+    'Validation côté Grist (formulaires natifs)'));
+
+  const desc = el('div', { class: 'section-desc' });
+  desc.innerHTML =
+    "Génère une <strong>colonne formule Python</strong> qui applique les mêmes règles aux lignes ajoutées via " +
+    "un formulaire Grist natif (ou tout autre source). La colonne contient le détail des erreurs " +
+    "(<code>''</code> si la ligne est valide). Vous pouvez ensuite filtrer les lignes invalides dans Grist " +
+    "ou ajouter une mise en forme conditionnelle.";
+  body.appendChild(desc);
+
+  const colName = state.validationColumnName || 'Validation';
+  body.appendChild(el('div', { class: 'col-name-row' }, [
+    el('label', { for: 'validation-col-name' }, 'Nom de la colonne de validation'),
+    el('input', {
+      type: 'text', id: 'validation-col-name',
+      value: colName, placeholder: 'Validation',
+    }),
+  ]));
+
+  const previewBtn = el('button', { type: 'button', class: 'btn small' }, 'Voir le code Python');
+  const applyBtn   = el('button', { type: 'button', class: 'btn small primary' }, 'Créer / Mettre à jour la colonne');
+  previewBtn.addEventListener('click', onPreviewFormula);
+  applyBtn.addEventListener('click', onApplyValidationColumn);
+
+  body.appendChild(el('div', { class: 'section-actions' }, [previewBtn, applyBtn]));
+  body.appendChild(el('pre', { class: 'python-preview', id: 'python-preview', style: 'display:none;' }));
+}
+
+function readConfigPanel() {
+  // On part de l'état existant pour PRÉSERVER les clés des sections actuellement cachées
+  // (ex. regex configuré il y a longtemps mais case "Afficher la validation" décochée).
+  // Seuls les inputs réellement rendus dans le DOM mettent à jour leur clé.
+  const out = JSON.parse(JSON.stringify(state.validators || {}));
+
+  document.querySelectorAll('#config-body .col-config').forEach(card => {
+    const colId = card.dataset.col;
+    if (!out[colId]) out[colId] = {};
+    const cfg = out[colId];
+
+    card.querySelectorAll('[data-k]').forEach(input => {
+      const k = input.dataset.k;
+      if (input.type === 'checkbox') {
+        if (input.checked) {
+          cfg[k] = true;
+        } else if (k === 'included') {
+          // 'included' a un défaut "true" : décoché stocke explicitement false
+          cfg[k] = false;
+        } else {
+          delete cfg[k];   // décocher = retour au défaut (clé absente)
+        }
+        return;
+      }
+      const v = input.value;
+      if (v === '' || v === null || v === undefined) {
+        delete cfg[k];     // input vidé = retour au défaut
+      } else {
+        cfg[k] = v;
+      }
+    });
+
+    if (Object.keys(out[colId]).length === 0) delete out[colId];
+  });
+
+  return out;
+}
+
+async function saveConfig() {
+  state.validators = readConfigPanel();
+  const colNameInput = document.getElementById('validation-col-name');
+  if (colNameInput) state.validationColumnName = (colNameInput.value || 'Validation').trim();
+
+  // Capture aussi les champs de la section "Lien public" pour que "Enregistrer"
+  // persiste les mêmes valeurs que "Générer le lien".
+  const titleInput   = document.getElementById('standalone-title');
+  const successInput = document.getElementById('standalone-success');
+  const docUrlInput  = document.getElementById('standalone-doc-url');
+  if (titleInput)   state.standaloneTitle   = (titleInput.value   || 'Formulaire').trim();
+  if (successInput) state.standaloneSuccess = (successInput.value || 'Merci, votre réponse a été enregistrée.').trim();
+  if (docUrlInput)  state.docUrl            = (docUrlInput.value  || '').trim() || null;
+
+  try {
+    await grist.setOption('validators', state.validators);
+    await grist.setOption('uniqueGroups', state.uniqueGroups || []);
+    await grist.setOption('textBlocks', state.textBlocks || []);
+    await grist.setOption('fieldOrder', state.fieldOrder || []);
+    await grist.setOption('validationColumnName', state.validationColumnName);
+    await grist.setOption('standaloneTitle',   state.standaloneTitle);
+    await grist.setOption('standaloneSuccess', state.standaloneSuccess);
+    await grist.setOption('docUrl',            state.docUrl);
+    await grist.setOption('showValidationFields',  !!state.showValidationFields);
+    await grist.setOption('showConditionalFields', !!state.showConditionalFields);
+
+    // Recharge le schéma pour que les refOptions reflètent les nouveaux filtres.
+    // Le fieldOrder est ré-appliqué automatiquement en fin de loadSchema.
+    try { await loadSchema(); } catch (e) { console.warn('[form-validator] loadSchema:', e); }
+
+    applyStandaloneTitleToTopbar();
+    showToast("Règles enregistrées ✓", 'ok');
+    renderForm();   // refresh des inputs (regex maxlength, etc.)
+    closeConfig();
+  } catch (e) {
+    console.error('[form-validator] setOption a échoué :', e);
+    showToast("Échec de l'enregistrement de la config", 'err');
+  }
+}
+
+function applyStandaloneTitleToTopbar() {
+  const h2 = document.querySelector('#topbar-left h2');
+  if (!h2) return;
+  const t = (state.standaloneTitle || '').trim();
+  // En mode Grist embarqué, on n'écrase le titre par défaut que si l'utilisateur
+  // a saisi un titre personnalisé (différent du placeholder "Formulaire")
+  h2.textContent = (t && t !== 'Formulaire') ? t : 'Formulaire validé';
+}
+
+//
+// ─── Génération de la formule Python ───────────────────────────────────────
+//
+function escapePyStr(s) {
+  // Échappe pour une chaîne Python entre apostrophes simples
+  return String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\n/g, '\\n')
+    .replace(/\r/g, '\\r')
+    .replace(/\t/g, '\\t');
+}
+
+const PY_PRESETS = {
+  email: { pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$', msg: 'adresse e-mail invalide' },
+  phone: { pattern: '^[\\d\\s+().\\-]{6,}$',          msg: 'numéro de téléphone invalide' },
+  url:   { pattern: '^https?://[^\\s]+$',             msg: 'URL invalide' },
+};
+
+function generateValidationFormula() {
+  const out = ['import re', '', 'errors = []', ''];
+  let hasAnyRule = false;
+
+  for (const col of state.columns) {
+    const ovr = state.validators[col.colId];
+    if (!ovr || Object.keys(ovr).length === 0) continue;
+
+    const ref  = `$${col.colId}`;
+    const lbl  = escapePyStr(col.label || col.colId);
+    const base = baseTypeOf(col.type);
+    const customMsg = ovr.errorMsg ? escapePyStr(ovr.errorMsg) : null;
+
+    let block = false; // a-t-on écrit au moins une règle pour cette colonne ?
+
+    // ── Champ obligatoire (universel, tous types) ──
+    if (ovr.required) {
+      if (!block) { out.push(`# ${col.colId} (${col.type})`); out.push(`v = ${ref}`); block = true; }
+      const m = customMsg || 'ce champ est obligatoire';
+      // Pour Numeric/Int/Date/DateTime, 0 est une valeur valide → on n'utilise pas "not v"
+      const acceptsZero = ['Numeric', 'Int', 'Date', 'DateTime'].includes(base);
+      const cond = acceptsZero
+        ? `v is None or v == ''`
+        : `not v or v == ['L'] or (isinstance(v, str) and not v.strip())`;
+      out.push(`if ${cond}:`);
+      out.push(`    errors.append('${lbl} : ${m}')`);
+      hasAnyRule = true;
+    }
+
+    // ── Numeric / Int : min / max ──
+    if ((base === 'Numeric' || base === 'Int') &&
+        ((ovr.min !== undefined && ovr.min !== '') || (ovr.max !== undefined && ovr.max !== ''))) {
+      if (!block) { out.push(`# ${col.colId} (${col.type})`); out.push(`v = ${ref}`); block = true; }
+      out.push(`if v not in (None, ''):`);
+      out.push(`    try:`);
+      out.push(`        _n = float(v)`);
+      if (ovr.min !== undefined && ovr.min !== '') {
+        const m = customMsg || `doit être >= ${ovr.min}`;
+        out.push(`        if _n < ${Number(ovr.min)}:`);
+        out.push(`            errors.append('${lbl} : ${m}')`);
+      }
+      if (ovr.max !== undefined && ovr.max !== '') {
+        const m = customMsg || `doit être <= ${ovr.max}`;
+        out.push(`        if _n > ${Number(ovr.max)}:`);
+        out.push(`            errors.append('${lbl} : ${m}')`);
+      }
+      out.push(`    except (TypeError, ValueError):`);
+      out.push(`        errors.append('${lbl} : doit être un nombre')`);
+      hasAnyRule = true;
+    }
+
+    // ── Text / Any : longueur, format, regex ──
+    if ((base === 'Text' || base === 'Any') &&
+        (ovr.minLength || ovr.maxLength ||
+         (ovr.format && ovr.format !== 'none') ||
+         (ovr.regex && ovr.regex.trim()))) {
+      if (!block) { out.push(`# ${col.colId} (${col.type})`); out.push(`v = ${ref}`); block = true; }
+      out.push(`s = '' if v in (None, '') else str(v)`);
+
+      if (ovr.minLength) {
+        const m = customMsg || `longueur minimale ${ovr.minLength}`;
+        out.push(`if len(s) < ${Number(ovr.minLength)}:`);
+        out.push(`    errors.append('${lbl} : ${m}')`);
+      }
+      if (ovr.maxLength) {
+        const m = customMsg || `longueur maximale ${ovr.maxLength}`;
+        out.push(`if len(s) > ${Number(ovr.maxLength)}:`);
+        out.push(`    errors.append('${lbl} : ${m}')`);
+      }
+
+      // Regex personnalisée (prioritaire)
+      if (ovr.regex && ovr.regex.trim()) {
+        const m = customMsg || 'format invalide';
+        const pat = escapePyStr(ovr.regex);
+        out.push(`if s and not re.fullmatch('${pat}', s):`);
+        out.push(`    errors.append('${lbl} : ${m}')`);
+      }
+      // Sinon : format prédéfini
+      else if (ovr.format && ovr.format !== 'none') {
+        const preset = PY_PRESETS[ovr.format];
+        if (preset) {
+          const m = customMsg || preset.msg;
+          out.push(`if s and not re.fullmatch('${preset.pattern}', s):`);
+          out.push(`    errors.append('${lbl} : ${m}')`);
+        }
+      }
+      hasAnyRule = true;
+    }
+
+    if (block) out.push('');
+  }
+
+  if (!hasAnyRule) {
+    return "return ''  # Aucune règle de validation configurée";
+  }
+  out.push("return ' ; '.join(errors) if errors else ''");
+  return out.join('\n');
+}
+
+//
+// ─── Application de la colonne via applyUserActions ────────────────────────
+//
+async function applyValidationColumn(colName) {
+  const tableId = state.tableId;
+  if (!tableId) throw new Error("Aucune table associée au widget");
+
+  const formula = generateValidationFormula();
+
+  // Cherche si la colonne existe déjà (data ou formule)
+  const tables = await grist.docApi.fetchTable('_grist_Tables');
+  const cols   = await grist.docApi.fetchTable('_grist_Tables_column');
+
+  let parentId = null;
+  for (let i = 0; i < tables.id.length; i++) {
+    if (tables.tableId[i] === tableId) { parentId = tables.id[i]; break; }
+  }
+
+  let exists = false;
+  let isFormula = false;
+  for (let i = 0; i < cols.id.length; i++) {
+    if (cols.parentId[i] === parentId && cols.colId[i] === colName) {
+      exists = true;
+      isFormula = !!cols.isFormula[i];
+      break;
+    }
+  }
+
+  if (exists && !isFormula) {
+    throw new Error(
+      `La colonne « ${colName} » existe déjà comme colonne de données. ` +
+      `Choisissez un autre nom ou supprimez-la d'abord dans Grist.`
+    );
+  }
+
+  const action = exists
+    ? ['ModifyColumn', tableId, colName, { type: 'Text', isFormula: true, formula }]
+    : ['AddColumn',    tableId, colName, { type: 'Text', isFormula: true, formula, label: 'Erreurs de validation' }];
+
+  await grist.docApi.applyUserActions([action]);
+}
+
+function onPreviewFormula() {
+  // Récupère la config courante du panneau (sans l'enregistrer)
+  state.validators = readConfigPanel();
+  const code = generateValidationFormula();
+  const pre = document.getElementById('python-preview');
+  pre.textContent = code;
+  pre.style.display = 'block';
+}
+
+async function onApplyValidationColumn(ev) {
+  const btn = ev.currentTarget;
+  state.validators = readConfigPanel();
+
+  const input = document.getElementById('validation-col-name');
+  const colName = (input.value || 'Validation').trim();
+  if (!colName) {
+    showToast("Donnez un nom à la colonne", 'err');
+    return;
+  }
+  // Sanitize : Grist accepte lettres, chiffres, underscore. On remplace les autres par _
+  const cleanName = colName.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1');
+  if (cleanName !== colName) input.value = cleanName;
+
+  btn.disabled = true;
+  try {
+    await applyValidationColumn(cleanName);
+    state.validationColumnName = cleanName;
+    await grist.setOption('validators', state.validators);
+    await grist.setOption('validationColumnName', cleanName);
+    showToast(`Colonne « ${cleanName} » créée/mise à jour ✓`, 'ok');
+    await refresh();
+  } catch (e) {
+    console.error('[form-validator] applyValidationColumn:', e);
+    showToast(e.message || String(e), 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function openConfig()  { renderConfigPanel(); $('#config-overlay').classList.add('open'); }
+function closeConfig() { $('#config-overlay').classList.remove('open'); }
+
+//
+// ─── Boot ──────────────────────────────────────────────────────────────────
+//
+async function boot() {
+  if (STANDALONE) {
+    return bootStandalone();
+  }
+  return bootGrist();
+}
+
+async function bootGrist() {
+  $('#btn-config').addEventListener('click', openConfig);
+  $('#btn-config-close').addEventListener('click', closeConfig);
+  $('#btn-config-save').addEventListener('click', saveConfig);
+  $('#btn-config-reset').addEventListener('click', () => {
+    state.validators = {};
+    state.uniqueGroups = [];
+    state.textBlocks = [];
+    state.fieldOrder = [];
+    // Recharge le schéma pour récupérer l'ordre natif des colonnes
+    loadSchema().catch(e => console.warn('[form-validator] reset/loadSchema:', e))
+      .finally(() => renderConfigPanel());
+  });
+  $('#btn-refresh').addEventListener('click', refresh);
+
+  await grist.ready({ requiredAccess: 'full' });
+
+  // Récupère les options sauvegardées
+  // ── Contraintes Sport Santé (valeurs par défaut si aucune config Grist sauvegardée) ──
+  const SPORT_SANTE_VALIDATORS = {
+    ATELIER_1: { min: 0, max: 799,  errorMsg: "Atelier 1 (Endurance) : valeur hors limites — doit être < 800 s", description: "Endurance — Temps en secondes (valeur < 800 s)" },
+    ATELIER_2: { min: 0, max: 9.99, errorMsg: "Atelier 2 (Vitesse) : valeur hors limites — doit être < 10 s", description: "Vitesse — Temps en secondes (valeur < 10 s)" },
+    ATELIER_3: { min: 0, max: 12,   errorMsg: "Atelier 3 (Coordination jambes) : valeur hors limites — max 12 erreurs", description: "Coordination jambes — Nombre d'erreurs (0 à 12)" },
+    ATELIER_4: { min: 0, max: 199,  errorMsg: "Atelier 4 (Force-vitesse) : valeur hors limites — doit être < 200 cm", description: "Force-vitesse — Distance en cm (valeur < 200 cm)" },
+    ATELIER_5: { min: 0, max: 59,   errorMsg: "Atelier 5 (Souplesse) : valeur hors limites — doit être < 60 cm", description: "Souplesse — Mesure en cm (valeur < 60 cm)" },
+    ATELIER_6: { min: 6, max: 39,   errorMsg: "Atelier 6 (Coordination haut-bas) : valeur hors limites — doit être entre 5 et 40 s (exclus)", description: "Coordination haut-bas — Temps en secondes (entre 5 et 40 s, exclus)" },
+    ATELIER_7: { min: 0, max: 15,   errorMsg: "Atelier 7 (Équilibre) : valeur hors limites — max 15 erreurs", description: "Équilibre — Nombre d'erreurs (0 à 15)" },
+  };
+
+  grist.onOptions((opts) => {
+    // Si des validators sont déjà sauvegardés dans Grist, on les utilise ;
+    // sinon on initialise avec les contraintes Sport Santé par défaut.
+    const savedValidators = (opts && opts.validators) || null;
+    state.validators = savedValidators || SPORT_SANTE_VALIDATORS;
+    state.uniqueGroups = (opts && Array.isArray(opts.uniqueGroups)) ? opts.uniqueGroups : [];
+    state.textBlocks   = (opts && Array.isArray(opts.textBlocks))   ? opts.textBlocks   : [];
+    state.fieldOrder   = (opts && Array.isArray(opts.fieldOrder))   ? opts.fieldOrder   : [];
+    applyFieldOrder();
+    state.validationColumnName = (opts && opts.validationColumnName) || 'Validation';
+    state.standaloneTitle      = (opts && opts.standaloneTitle)   || 'Formulaire';
+    state.standaloneSuccess    = (opts && opts.standaloneSuccess) || 'Merci, votre réponse a été enregistrée.';
+    state.docUrl               = (opts && opts.docUrl) || null;
+
+    // Affichage des sections avancées : préférence explicite > auto-détection sur la config existante
+    if (opts && 'showValidationFields' in opts) {
+      state.showValidationFields = !!opts.showValidationFields;
+    } else {
+      state.showValidationFields = hasAnyValidationConfig();
+    }
+    if (opts && 'showConditionalFields' in opts) {
+      state.showConditionalFields = !!opts.showConditionalFields;
+    } else {
+      state.showConditionalFields = hasAnyConditionalConfig();
+    }
+
+    applyStandaloneTitleToTopbar();
+    renderForm();
+  });
+
+  // Récupère le serveur + docId pour pouvoir générer le lien public
+  try {
+    const tok = await grist.docApi.getAccessToken({ readOnly: true });
+    const m = /^(https?:\/\/[^\/]+(?:\/o\/[^\/]+)?)\/api\/docs\/([^\/?#]+)/.exec(tok.baseUrl);
+    if (m) { state.server = m[1]; state.docId = m[2]; }
+  } catch (e) {
+    console.warn('[form-validator] getAccessToken a échoué :', e);
+  }
+
+  await refresh();
+}
+
+async function bootStandalone() {
+  // Masque les boutons inutiles pour un visiteur non connecté
+  const btnConfig  = document.getElementById('btn-config');
+  const btnRefresh = document.getElementById('btn-refresh');
+  const hint       = document.querySelector('.config-hint');
+  if (btnConfig)  btnConfig.style.display  = 'none';
+  if (btnRefresh) btnRefresh.style.display = 'none';
+  if (hint)       hint.style.display       = 'none';
+
+  try {
+    const cfg = decodeStandaloneCfg(HASH_PARAMS.get('cfg'));
+
+    state.tableId            = cfg.tableId;
+    state.columns            = cfg.columns || [];
+    state.validators         = cfg.validators || {};
+    state.uniqueGroups       = Array.isArray(cfg.uniqueGroups) ? cfg.uniqueGroups : [];
+    state.textBlocks         = Array.isArray(cfg.textBlocks)   ? cfg.textBlocks   : [];
+    state.fieldOrder         = Array.isArray(cfg.fieldOrder)   ? cfg.fieldOrder   : [];
+    applyFieldOrder();
+    state.standaloneTitle    = cfg.title || 'Formulaire';
+    state.standaloneSuccess  = cfg.successMessage || 'Merci, votre réponse a été enregistrée.';
+
+    const parsed = parseGristDocUrl(cfg.docUrl || '');
+    if (!parsed) throw new Error("URL Grist invalide dans le lien");
+    state.server = parsed.server;
+    state.docId  = parsed.docId;
+
+    document.querySelector('#topbar-left h2').textContent = state.standaloneTitle;
+    document.getElementById('topbar-sub').textContent     = '';
+    document.title = state.standaloneTitle;
+
+    renderForm();
+  } catch (e) {
+    console.error('[form-validator] cfg invalide :', e);
+    document.querySelector('#topbar-left h2').textContent = 'Formulaire';
+    document.getElementById('topbar-sub').textContent     = '';
+    const host = document.getElementById('form-host');
+    host.innerHTML = '';
+    host.appendChild(el('div', { class: 'form-empty' },
+      ["Lien invalide : " + (e.message || e)]));
+  }
+}
+
+function parseGristDocUrl(url) {
+  // baseUrl provenant de getAccessToken : https://server[/o/orga]/api/docs/{docId}
+  let m = /^(https?:\/\/[^\/]+(?:\/o\/[^\/]+)?)\/api\/docs\/([^\/?#]+)/.exec(url);
+  if (m) return { server: m[1], docId: m[2] };
+  // URL classique avec /doc/ : https://server[/o/orga]/doc/{docId}[/page]
+  m = /^(https?:\/\/[^\/]+(?:\/o\/[^\/]+)?)\/doc\/([^\/?#]+)/.exec(url);
+  if (m) return { server: m[1], docId: m[2] };
+  // URL self-host raccourcie : https://server[/o/orga]/{docIdLong}/{page}
+  m = /^(https?:\/\/[^\/]+(?:\/o\/[^\/]+)?)\/([^\/?#]{12,})(?:\/|$)/.exec(url);
+  if (m) return { server: m[1], docId: m[2] };
+  return null;
+}
+
+// LZString v1.5.0 (pieroxy/lz-string, licence MIT) — fournit compressToEncodedURIComponent
+// et decompressFromEncodedURIComponent, qui produisent une chaîne URL-safe.
+// Format minifié inline pour rester autonome (pas de CDN).
+var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(o){return null==o?"":""==o?null:i._decompress(o.length,16384,function(r){return o.charCodeAt(r)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null===o||void 0===o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(r){return i._compress(r,16,function(r){return String.fromCharCode(r)})},_compress:function(o,n,e){if(null==o)return"";var t,i,s,u={},p={},c="",f="",a="",l=2,h=3,d=2,m=[],v=0,g=0;for(s=0;s<o.length;s+=1)if(c=o.charAt(s),Object.prototype.hasOwnProperty.call(u,c)||(u[c]=h++,p[c]=!0),f=a+c,Object.prototype.hasOwnProperty.call(u,f))a=f;else{if(Object.prototype.hasOwnProperty.call(p,a)){if(a.charCodeAt(0)<256){for(t=0;t<d;t++)v<<=1,g==n-1?(g=0,m.push(e(v)),v=0):g++;for(i=a.charCodeAt(0),t=0;t<8;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1}else{for(i=1,t=0;t<d;t++)v=v<<1|i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i=0;for(i=a.charCodeAt(0),t=0;t<16;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1}0==--l&&(l=Math.pow(2,d),d++),delete p[a]}else for(i=u[a],t=0;t<d;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1;0==--l&&(l=Math.pow(2,d),d++),u[f]=h++,a=String(c)}if(""!==a){if(Object.prototype.hasOwnProperty.call(p,a)){if(a.charCodeAt(0)<256){for(t=0;t<d;t++)v<<=1,g==n-1?(g=0,m.push(e(v)),v=0):g++;for(i=a.charCodeAt(0),t=0;t<8;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1}else{for(i=1,t=0;t<d;t++)v=v<<1|i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i=0;for(i=a.charCodeAt(0),t=0;t<16;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1}0==--l&&(l=Math.pow(2,d),d++),delete p[a]}else for(i=u[a],t=0;t<d;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1;0==--l&&(l=Math.pow(2,d),d++)}for(i=2,t=0;t<d;t++)v=v<<1|1&i,g==n-1?(g=0,m.push(e(v)),v=0):g++,i>>=1;for(;;){if(v<<=1,g==n-1){m.push(e(v));break}g++}return m.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,p,c,f,a=[],l=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)a[t]=t;for(s=0,p=Math.pow(2,2),c=1;c!=p;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*c,c<<=1;switch(s){case 0:for(s=0,p=Math.pow(2,8),c=1;c!=p;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*c,c<<=1;f=r(s);break;case 1:for(s=0,p=Math.pow(2,16),c=1;c!=p;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*c,c<<=1;f=r(s);break;case 2:return""}for(a[3]=f,i=f,v.push(f);;){if(g.index>o)return"";for(s=0,p=Math.pow(2,d),c=1;c!=p;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*c,c<<=1;switch(f=s){case 0:for(s=0,p=Math.pow(2,8),c=1;c!=p;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*c,c<<=1;a[h++]=r(s),f=h-1,l--;break;case 1:for(s=0,p=Math.pow(2,16),c=1;c!=p;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*c,c<<=1;a[h++]=r(s),f=h-1,l--;break;case 2:return v.join("")}if(0==l&&(l=Math.pow(2,d),d++),a[f])m=a[f];else{if(f!==h)return null;m=i+i.charAt(0)}v.push(m),a[h++]=i+m.charAt(0),i=m,0==--l&&(l=Math.pow(2,d),d++)}}};return i}();
+
+const CFG_LZ_PREFIX = 'lz1-';
+
+function encodeStandaloneCfg(obj) {
+  const json = JSON.stringify(obj);
+  return CFG_LZ_PREFIX + LZString.compressToEncodedURIComponent(json);
+}
+
+function decodeStandaloneCfg(s) {
+  if (!s) throw new Error("Paramètre cfg manquant");
+  // Nouveau format compressé (préfixe "lz1-")
+  if (s.startsWith(CFG_LZ_PREFIX)) {
+    const json = LZString.decompressFromEncodedURIComponent(s.slice(CFG_LZ_PREFIX.length));
+    if (!json) throw new Error("Échec de décompression du cfg");
+    return JSON.parse(json);
+  }
+  // Ancien format base64 URL-safe (rétro-compatibilité)
+  let b64 = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  return JSON.parse(decodeURIComponent(escape(atob(b64))));
+}
+
+async function refresh() {
+  $('#topbar-sub').textContent = 'Chargement…';
+  try {
+    await loadSchema();
+    $('#topbar-sub').textContent = state.tableId
+      ? `Table : ${state.tableId} · ${state.columns.length} champ${state.columns.length > 1 ? 's' : ''}`
+      : "Aucune table associée";
+    renderForm();
+  } catch (e) {
+    console.error('[form-validator] erreur de chargement :', e);
+    $('#topbar-sub').textContent = "Erreur : " + (e.message || e);
+    $('#form-host').innerHTML = '';
+    $('#form-host').appendChild(el('div', { class: 'form-empty' }, [String(e.message || e)]));
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
